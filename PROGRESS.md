@@ -30,7 +30,7 @@
 |---|---|---|---|---|---|
 | P0-ENV | R38 클라우드 기본 환경 | 검증 완료 | Node v24.22.3, npm 11.19.1, git ls-remote origin HEAD 일치 | docs/p0-plan | 앱 의존성은 승인 후 |
 | P0-PLAN | Phase 0 계획·범위·검증 순서 | 검증 완료 | PHASE0_PLAN.md, Q66개/R39개/T33개 번호 검사 통과 | docs/p0-plan PR #1 미병합 | 계획 승인 완료 |
-| P0-01 | R01·11·36·38·39 시작 UI | 검증 완료 | npm run check, 단위 6개·Chromium 2개 통과 | feat/p0-01 | PR 검토·실기기 확인 |
+| P0-01 | R01·11·36·38·39 시작 UI | 검증 완료 | npm run check, 단위 6개·Chromium 2개 통과 | feat/p0-01 PR #2 · CI 2f12704 통과 | PR 검토·실기기 확인 |
 
 ## 현재 차단/승인/위험
 - Phase 0 구현 승인 완료. 배포와 운영 DB 작업은 별도 승인 대상이다.
