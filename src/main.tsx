@@ -1,3 +1,4 @@
+import { Dashboard } from "./features/teacher/Dashboard";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -26,6 +27,7 @@ function App() {
   const [dark, setDark] = useState(() => preference("theme") === "dark");
   const [hash, setHash] = useState(location.hash);
   const t = messages[lang];
+  const staff = hash === "#/teacher" || hash === "#/ta";
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.classList.toggle("dark", dark);
@@ -75,12 +77,14 @@ function App() {
           </Button>
         </div>
       </header>
-      <main tabIndex={-1}>
+      <main tabIndex={-1} className={staff ? "workspace" : ""}>
         <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-sm font-semibold accent">
           <span className="size-2 rounded-full bg-blue-500" />
           {t.demo}
         </div>
-        {hash === "#/join" ? (
+        {staff ? (
+          <Dashboard key={hash} lang={lang} ta={hash === "#/ta"} />
+        ) : hash === "#/join" ? (
           <>
             <h1>{t.room}</h1>
             <p>{t.roomHint}</p>
@@ -90,7 +94,25 @@ function App() {
             </Button>
           </>
         ) : (
-          <Join t={t} />
+          <>
+            <Join t={t} />
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {["teacher", "ta"].map((role, i) => (
+                <Button
+                  key={role}
+                  variant="outline"
+                  className="text-sm px-3"
+                  onClick={() => (location.hash = "/" + role)}
+                >
+                  {
+                    (lang === "ko"
+                      ? ["교수자 데모", "조교 데모"]
+                      : ["Instructor demo", "TA demo"])[i]
+                  }
+                </Button>
+              ))}
+            </div>
+          </>
         )}
       </main>
       <footer className="flex items-center justify-center gap-2 text-sm px-4 py-6">

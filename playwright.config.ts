@@ -7,7 +7,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: "vite preview --host 127.0.0.1 --strictPort",
+    command: "vite preview --host 127.0.0.1 --strictPort --bypass-lock",
     url: baseURL,
   },
 });

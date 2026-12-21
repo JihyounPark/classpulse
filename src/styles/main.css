@@ -87,3 +87,49 @@ input::placeholder {
     display: none;
   }
 }
+#root:has(.workspace):before {
+  display: none;
+}
+main.workspace {
+  width: min(1080px, 94%);
+  margin: 1rem auto auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.workspace .panel {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  padding: clamp(16px, 3vw, 28px);
+  min-width: 0;
+}
+.workspace h2 {
+  font-weight: 700;
+  font-size: 1.2rem;
+  margin-bottom: 1rem;
+}
+.workspace select,
+.workspace textarea {
+  display: block;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 6px;
+  padding: 12px;
+}
+.workspace .row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.workspace .row button {
+  max-width: 100%;
+}
+.workspace .item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}

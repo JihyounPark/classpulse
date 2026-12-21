@@ -1,5 +1,7 @@
 # ClassPulse 인수인계 · 2026-12-21
-- 교수자가 대화에서 PHASE0_PLAN 01~05 구현·클라우드 검증을 승인했다. 다음 목표는 P0-02 관리 화면이다. 배포·계정 설정·DB 접근은 제외한다.
-- PR #1 docs/p0-plan 8614ac8 미병합 상태에서 feat/p0-01 분기. 재개 시 git status -sb, git log -1, gh pr list로 기준을 확인한다. 문서 PR 병합 후 구현 PR의 대상을 main으로 확인한다.
-- src/main.tsx, features/student/Join, demo/join, i18n, styles, components/ui에 시작 화면 구현. 데모 482915, 만료 000000. 실제 로그인·참여 없음. shadcn 레지스트리 403으로 Button 패턴 직접 구현. package-lock.json에 버전·라이선스 기록.
-- 클라우드에서 npm_config_cache=/tmp/cp-cache npm ci 후 CHROMIUM_PATH=/usr/bin/chromium npm run check 사용. 타입·lint·Vitest 6·build·Playwright 2 통과. 360/1280px 스크린샷 확인. PR #2의 2f12704 GitHub Actions 50747265361 통과. 실기기·Pages·실제 인증 미검증.
+- P0-02 완료. 다음 목표는 PHASE0_PLAN P0-03 학생 닉네임·대기·7종 문제 입력 UI다. src/main.tsx의 #/join부터 연결한다.
+- feat/p0-02는 PR #2 feat/p0-01 50bd4f3 기반이다. 착수 시 #1·#2 미병합. git status -sb, git log -1과 GitHub PR 기준 브랜치를 확인한다.
+- src/features/teacher, demo/classes, main, styles에 교수자·조교 데모 추가. 권한·응답 인원·저장 실패는 예시이며 실제 인증·서버 저장·다기기 연동 없음.
+- CHROMIUM_PATH=/usr/bin/chromium npm run check 통과. tests/e2e/dashboard.spec.ts 포함 360/1280px 4개, 단위 6개. 종료된 Vite 프로세스의 잠금 오인 방지를 위해 Playwright 전용 --bypass-lock 사용, --strictPort 유지.
+- 교수자 승인 범위는 Phase 0 가상 UI 및 소유자 전용 Sites 검토다. 사용자가 첫 Sites 버전 모바일 접속 성공 확인. GitHub Pages 공개 배포·운영 DB 접근은 승인 전 금지. Sites 빌드만 --base / 사용. 추가 과금 조건 미확인, 결제 설정 없음.
+- Sites 비공개 v2 배포 성공. 새 버전 실제 휴대폰 확인은 미실시.
