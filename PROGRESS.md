@@ -9,7 +9,7 @@
 - 기술: React/TypeScript/Tailwind CSS/shadcn/ui/Vite, ECharts/WordCloud, GitHub Public/Actions/Pages, Supabase Free, Vitest/Playwright.
 - 운영비 0원 필수, 로컬 개발 환경 설치 금지. 실제 학생 데이터·문제·정답·비밀키·백업은 공개 저장소에 금지.
 - GitHub repo/브랜치/커밋/PR: Public main f5b5091, 작업 docs/p0-plan. 착수 시 열린 PR 0건.
-- Supabase/배포 URL: 미설정 또는 미확인. 실제 서비스 시험 없음.
+- DB-01 개발 환경은 classpulse-dev Free(프랑크푸르트), Sites 소유자 전용 v4. 실제 서비스 시험 없음.
 - 최초 계획은 교수자가 대화에서 승인했다. 배포·계정·DB 접근은 제외한다.
 
 ## Phase 진행표
@@ -33,7 +33,7 @@
 | P0-01 | R01·11·36·38·39 시작 UI | 검증 완료 | npm run check, 단위 6개·Chromium 2개 통과 | feat/p0-01 PR #2 · CI 2f12704 통과 | PR 검토·실기기 확인 |
 | P0-02 | R02~05·08·10·13·15·29 관리 UI | 검증 완료 | npm run check 단위 6·브라우저 4 통과 | feat/p0-02 (PR #2 기반) · Sites 비공개 v2 | 실기기 확인 |
 | P0-02 수정 | R03~06·08 교과목별 문제 출제 | 검증 완료 | npm run check 단위 6·브라우저 7 통과 | feat/question-workspace | 모바일 사용자 확인 |
-| DB-01 | R02·04~06 실제 문제 저장 | 진행 중 | SQL·브라우저 계약 검사 통과 | feat/db-questions PR #5 | 개발 프로젝트 조회 확인, 실인증·재조회 대기 |
+| DB-01 | R02·04~06 실제 문제 저장 | 진행 중 | SQL·브라우저 계약 검사 통과 | feat/db-questions PR #5 | Free 확인, 리전 결정·인증 설정·실DB 검증 대기 |
 
 ## 현재 차단/승인/위험
 - Phase 0 구현 승인 완료. 배포와 운영 DB 작업은 별도 승인 대상이다.
@@ -48,3 +48,7 @@
 - 체크포인트마다 날짜, 현재 Phase/작업 ID, 완료 범위, 테스트 결과, Git/PR 상태, 차단 및 다음 단계만 업데이트한다.
 - 상세 로그 및 원문은 해당 참조 문서에 둔다. 최신 재개 상세는 HANDOFF.md에 기록한다.
 - 완료한 작업을 목록에 유지하되 장황한 실행 로그·코드 전문·민감정보는 기록하지 않는다.
+
+### 2026-12-21 DB-01 개발 DB 사전 점검
+- PR #5 초안 0429e91과 브랜치 일치. 원격 public 테이블·마이그레이션 없음. 생성할 객체 이름 충돌 없음. Google 연결 계정 없음. 공급자 설정 여부는 미확인.
+- 클라우드에서 npm ci 후 CHROMIUM_PATH=/usr/bin/chromium npm run check 통과(타입·린트·PGlite 1·빌드·Chromium 4). GitHub PR 검사 조회는 403. 원격 DB 변경과 재배포 없음.
