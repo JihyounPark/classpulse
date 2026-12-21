@@ -9,14 +9,14 @@
 - 기술: React/TypeScript/Tailwind CSS/shadcn/ui/Vite, ECharts/WordCloud, GitHub Public/Actions/Pages, Supabase Free, Vitest/Playwright.
 - 운영비 0원 필수, 로컬 개발 환경 설치 금지. 실제 학생 데이터·문제·정답·비밀키·백업은 공개 저장소에 금지.
 - GitHub repo/브랜치/커밋/PR: Public main f5b5091, 작업 docs/p0-plan. 착수 시 열린 PR 0건.
-- DB-01 개발 환경은 classpulse-dev-kr Free(서울), Sites 소유자 전용 v5. 실제 서비스 시험 없음.
+- DB-01 개발 환경은 classpulse-dev-kr Free(서울), Sites 소유자 전용 v5. 본인 계정 저장·재조회 확인, 실제 수업 미검증.
 - 최초 계획은 교수자가 대화에서 승인했다. 배포·계정·DB 접근은 제외한다.
 
 ## Phase 진행표
 | 단계 | 현재 상태 | 구현/검증 근거 | 다음 체크포인트 |
 |---|---|---|---|
 | 기획 | 완료 | v1.2 Markdown 패키지 | GitHub에 인계 및 계획 검토 |
-| Phase 0 React UI 프로토타입 | 진행 중 | 샘플 제거, DB-01 진행 중 | 개발 DB 실검증 |
+| Phase 0 React UI 프로토타입 | 진행 중 | 샘플 제거, DB-01 등록·재조회 검증 완료 | PR 검토 |
 | Phase 1 프론트엔드 데모 | 미착수 | 없음 | Phase 0 종료 후 |
 | Phase 1~2 백엔드 spike | 미착수 | 없음 | 무료 인증/실시간/권한 검증 |
 | Phase 2 실시간 다중 사용자 | 미착수 | 없음 | 실제 다기기 동기화·보안 검증 |
@@ -33,7 +33,7 @@
 | P0-01 | R01·11·36·38·39 시작 UI | 검증 완료 | npm run check, 단위 6개·Chromium 2개 통과 | feat/p0-01 PR #2 · CI 2f12704 통과 | PR 검토·실기기 확인 |
 | P0-02 | R02~05·08·10·13·15·29 관리 UI | 검증 완료 | npm run check 단위 6·브라우저 4 통과 | feat/p0-02 (PR #2 기반) · Sites 비공개 v2 | 실기기 확인 |
 | P0-02 수정 | R03~06·08 교과목별 문제 출제 | 검증 완료 | npm run check 단위 6·브라우저 7 통과 | feat/question-workspace | 모바일 사용자 확인 |
-| DB-01 | R02·04~06 실제 문제 저장 | 진행 중 | SQL·브라우저 계약 검사 통과 | feat/db-questions PR #5 | Free 확인, 서울 DB 적용 완료, 인증·저장·재조회 대기 |
+| DB-01 | R02·04~06 단일 선택 문제 등록·재조회 | 검증 완료 | 사용자 재로그인 조회 확인 및 서울 DB 집계 대조 | feat/db-questions PR #5 초안 · Sites v5 | PR 검토, 실제 수업 전 개인정보 점검 |
 
 ## 현재 차단/승인/위험
 - Phase 0 구현 승인 완료. 배포와 운영 DB 작업은 별도 승인 대상이다.
@@ -41,7 +41,7 @@
 - AI 이용량 실측 없음. EXPERIMENT_LOG의 사용량 표는 측정 시 갱신.
 
 ## 다음 우선순위
-1. DB-01 개발 DB 등록·재조회 검증. 데모 우선 순서 중단.
+1. PR #5 검토. 실계정 간 격리와 저장 실패 후 재시도 검증 범위 점검.
 2. 각 PR 검증 후 기록 갱신. 배포는 별도 승인.
 
 ## 갱신 규칙
@@ -64,3 +64,4 @@ Supabase 공식 Password-based Auth 문서 확인. 기존 SDK로 이메일·비�
 - 2026-12-21 DB-01 · 공식 Supabase JS signInWithPassword 문서 확인. 개인 이메일 입력 제거, 신규 자산 없음. npm run check 통과(단일 입력·내부 식별자 검증 포함). 서울 Auth 계정 0건. 예약 도메인 수용 여부, 가입 차단, 실제 인증 및 세션·시도 제한 설정 미검증. 배포 대기.
 - 2026-12-21 DB-01 · 관리자 등록 이메일·비밀번호로 재확정. Supabase 공식 General configuration 및 signInWithPassword 확인. 이메일은 Auth와 브라우저 인증 세션에서 처리, 문항 테이블에 추가하지 않음. 신규 자산 없음. npm run check 통과. 서울 Auth 사용자 0명, 설정 조회 403으로 가입 차단 미확인. 실사용 개인정보 검토 및 실제 인증 대기.
 - 2026-12-21 DB-01 · 소유자 계정 일치 확인 후 활성 교수자 1명, 문제 0건. npm run build -- --base / 및 Sites v5 배포 성공(347e46b 기반). 소유자 전용 재확인, 동일 빌드 Chromium 360px 로그인 필드·버튼 표시 및 가로 넘침 없음. 실제 로그인·저장·재조회 대기. 신규 외부 자산 없음.
+- 2026-12-21 DB-01 · 사용자 본인이 v5 로그인·등록·로그아웃·재로그인 조회를 완료했다고 보고. 서울 DB 읽기 전용 집계로 문제 0→1건, 활성 교수자 소유 및 저장 후 로그인 확인. 문제 원문 조회·데이터 변경 없음. 출시 검증과 구분.
