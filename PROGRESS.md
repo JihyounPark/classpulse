@@ -29,7 +29,7 @@
 | 작업 ID·Phase | 요구사항/목표 | 상태 | 검증 근거(명령·결과/참조) | 브랜치/PR·반영 상태 | 남은 일 |
 |---|---|---|---|---|---|
 | P0-ENV | R38 클라우드 기본 환경 | 검증 완료 | Node v24.22.3, npm 11.19.1, git ls-remote origin HEAD 일치 | docs/p0-plan | 앱 의존성은 승인 후 |
-| P0-PLAN | Phase 0 계획·범위·검증 순서 | 진행 중 | PHASE0_PLAN.md, Q66개/R39개/T33개 번호 검사 통과 | docs/p0-plan 문서 PR 준비 | 교수자 승인 |
+| P0-PLAN | Phase 0 계획·범위·검증 순서 | 진행 중 | PHASE0_PLAN.md, Q66개/R39개/T33개 번호 검사 통과 | docs/p0-plan PR #1 검토 대기 | 교수자 승인 |
 
 ## 현재 차단/승인/위험
 - Phase 0 계획 승인 전. 코드 수정·배포·운영 DB 작업은 아직 없다.
