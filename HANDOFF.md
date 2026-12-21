@@ -2,7 +2,7 @@
 - 매 세션 SESSION_START.md를 먼저 읽고 종료 의사 표현 시 새 문구로 교체한다. 세부 절차는 AGENTS.md 참조.
 - 상시 필수 (다음 인계에도 유지) — AGENTS.md의 공개 서비스 법적 위험 점검에 따라 변경 전·공개 전 저작권, 이용허락, 출처 표기, 개인정보 보호와 기타 법적 위험을 확인하고 기록한다. 실사용 전 Supabase 인증·로그와 학생 정보의 처리 근거, 국외 이전, 고지·파기 및 학교 규정 확인 필요.
 - DB-01 단일 선택 문제 등록·재로그인 조회 검증 완료. 다음 목표는 PR #5 검토(권한 격리와 저장 실패 후 재시도 검증 범위 확인). 실제 문제를 변경하거나 예제 데이터를 넣지 않는다.
-- feat/db-questions PR #5 초안(점검 기준 c5b1733, base feat/question-workspace), #1~4 미병합. 재개 시 git status -sb, git log -1, gh pr list 대조.
+- feat/db-questions PR #5 초안(종료 기록 직전 294def1, base feat/question-workspace), #1~4 미병합. 재개 시 git status -sb, git log -1, gh pr list 대조.
 - 기존 샘플 및 시뮬레이션 경로 제거. 이전 브라우저 입력분은 읽거나 삭제·전송하지 않는다. src/main.tsx, features/teacher/questionStore.ts와 Questions.tsx, supabase/migrations 참조.
 - 서울 classpulse-dev-kr Free에 questions 및 20261221130708_password 적용 완료. 재적용 금지. 유럽 프로젝트 유지. R02/Q37은 본인 수업 전용 관리자 등록 이메일·비밀번호 로그인, 학생 무로그인. Google·조교·외부 확장은 재설계 시까지 보류.
 - 사용자가 가입 차단·계정 생성 완료 보고(가입 차단 설정은 직접 조회 불가). 소유자와 일치하는 확인된 계정 1명만 승인 완료. 재등록 금지. 문제 1건.
