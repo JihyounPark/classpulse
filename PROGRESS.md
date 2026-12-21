@@ -9,7 +9,7 @@
 - 기술: React/TypeScript/Tailwind CSS/shadcn/ui/Vite, ECharts/WordCloud, GitHub Public/Actions/Pages, Supabase Free, Vitest/Playwright.
 - 운영비 0원 필수, 로컬 개발 환경 설치 금지. 실제 학생 데이터·문제·정답·비밀키·백업은 공개 저장소에 금지.
 - GitHub repo/브랜치/커밋/PR: Public main f5b5091, 작업 docs/p0-plan. 착수 시 열린 PR 0건.
-- DB-01 개발 환경은 classpulse-dev-kr Free(서울), Sites 소유자 전용 v4. 실제 서비스 시험 없음.
+- DB-01 개발 환경은 classpulse-dev-kr Free(서울), Sites 소유자 전용 v5. 실제 서비스 시험 없음.
 - 최초 계획은 교수자가 대화에서 승인했다. 배포·계정·DB 접근은 제외한다.
 
 ## Phase 진행표
@@ -63,3 +63,4 @@
 Supabase 공식 Password-based Auth 문서 확인. 기존 SDK로 이메일·비밀번호를 Auth에 전송하고 앱 DB에 비밀번호를 저장하지 않는다. 신규 외부 자산 없음. 실사용 전 개인정보 검토는 HANDOFF 참조. 원격 own_approval 조건 확인. npm run check 중 서버 시작 실패 후 별도 Chromium e2e 5건 통과. 실제 로그인 대기.
 - 2026-12-21 DB-01 · 공식 Supabase JS signInWithPassword 문서 확인. 개인 이메일 입력 제거, 신규 자산 없음. npm run check 통과(단일 입력·내부 식별자 검증 포함). 서울 Auth 계정 0건. 예약 도메인 수용 여부, 가입 차단, 실제 인증 및 세션·시도 제한 설정 미검증. 배포 대기.
 - 2026-12-21 DB-01 · 관리자 등록 이메일·비밀번호로 재확정. Supabase 공식 General configuration 및 signInWithPassword 확인. 이메일은 Auth와 브라우저 인증 세션에서 처리, 문항 테이블에 추가하지 않음. 신규 자산 없음. npm run check 통과. 서울 Auth 사용자 0명, 설정 조회 403으로 가입 차단 미확인. 실사용 개인정보 검토 및 실제 인증 대기.
+- 2026-12-21 DB-01 · 소유자 계정 일치 확인 후 활성 교수자 1명, 문제 0건. npm run build -- --base / 및 Sites v5 배포 성공(347e46b 기반). 소유자 전용 재확인, 동일 빌드 Chromium 360px 로그인 필드·버튼 표시 및 가로 넘침 없음. 실제 로그인·저장·재조회 대기. 신규 외부 자산 없음.
