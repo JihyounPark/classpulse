@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+:root {
+  --line: #ced9ea;
+  --panel: white;
+  --muted: #50617b;
+  --accent: #174fc5;
+  background: #f3f7ff;
+  color: #102349;
+  font-family: system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.dark {
+  color-scheme: dark;
+  --line: #475974;
+  --panel: #14223c;
+  --muted: #bfcee5;
+  --accent: #98bdff;
+  background: #091329;
+  color: #f2f6ff;
+}
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+}
+#root:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("./flight.svg") center 52% / max(100%, 1150px) auto no-repeat;
+}
+.dark #root:before {
+  opacity: 0.42;
+}
+main {
+  margin: auto;
+  width: min(480px, 92%);
+  background: var(--panel);
+  padding: clamp(22px, 5vw, 44px);
+  border-radius: 28px;
+  box-shadow: 0 16px 64px #214a9514;
+  border: 1px solid var(--line);
+  outline: none;
+}
+h1 {
+  font-size: clamp(1.65rem, 4vw, 2.1rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+p,
+footer {
+  color: var(--muted);
+  line-height: 1.65;
+  margin-top: 0.4rem;
+}
+.accent {
+  color: var(--accent);
+}
+input {
+  display: block;
+  width: 100%;
+  margin: 0.55rem 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 1.25rem;
+  letter-spacing: 0.22em;
+  font-weight: 600;
+}
+input::placeholder {
+  font-size: 1rem;
+  letter-spacing: normal;
+  font-weight: 400;
+  color: var(--muted);
+}
+:focus-visible:not(main) {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  #root:before {
+    display: none;
+  }
+}
