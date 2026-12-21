@@ -1,3 +1,4 @@
+import { Questions } from "./features/teacher/Questions";
 import { Dashboard } from "./features/teacher/Dashboard";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -78,11 +79,15 @@ function App() {
         </div>
       </header>
       <main tabIndex={-1} className={staff ? "workspace" : ""}>
-        <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-sm font-semibold accent">
-          <span className="size-2 rounded-full bg-blue-500" />
-          {t.demo}
-        </div>
-        {staff ? (
+        {hash !== "#/teacher" && (
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-sm font-semibold accent">
+            <span className="size-2 rounded-full bg-blue-500" />
+            {t.demo}
+          </div>
+        )}
+        {hash === "#/teacher" ? (
+          <Questions en={lang === "en"} />
+        ) : staff ? (
           <Dashboard key={hash} lang={lang} ta={hash === "#/ta"} />
         ) : hash === "#/join" ? (
           <>
@@ -115,10 +120,12 @@ function App() {
           </>
         )}
       </main>
-      <footer className="flex items-center justify-center gap-2 text-sm px-4 py-6">
-        <ShieldCheck size={18} />
-        {t.privacy}
-      </footer>
+      {hash !== "#/teacher" && (
+        <footer className="flex items-center justify-center gap-2 text-sm px-4 py-6">
+          <ShieldCheck size={18} />
+          {t.privacy}
+        </footer>
+      )}
     </>
   );
 }

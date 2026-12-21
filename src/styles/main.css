@@ -133,3 +133,46 @@ main.workspace {
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
+.questions aside.panel {
+  padding: 16px;
+}
+.questions .entry {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.96rem;
+}
+.questions .entry small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.questions .entry:hover,
+.questions .entry[aria-current="true"] {
+  background: rgb(70 125 240/0.11);
+}
+.questions .entry[aria-current="true"] {
+  color: var(--accent);
+  font-weight: 650;
+}
+.questions label {
+  font-weight: 600;
+}
+.questions select,
+.questions textarea,
+.questions input {
+  min-width: 0;
+  letter-spacing: normal;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.questions h1 {
+  font-size: clamp(1.4rem, 2.4vw, 1.8rem);
+}
+.questions section.panel {
+  padding: clamp(18px, 3vw, 38px);
+}
