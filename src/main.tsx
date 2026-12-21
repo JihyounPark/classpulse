@@ -113,7 +113,8 @@ function App() {
     setAuthError(false);
     try {
       const { error } = await client.auth.signInWithPassword({
-        email: String(fields.get("email")).trim(),
+        // Public account identifier only. Access still requires password and UUID approval.
+        email: "instructor@classpulse.invalid",
         password: String(fields.get("password")),
       });
       if (error) throw error;
@@ -192,9 +193,6 @@ function App() {
               <p role="status">{t("연결 확인 중…", "Connecting…")}</p>
             ) : status === "login" ? (
               <form className="login mt-6 text-left" onSubmit={login}>
-                <label>{t("이메일", "Email")}
-                  <input name="email" type="email" autoComplete="username" required />
-                </label>
                 <label>{t("비밀번호", "Password")}
                   <input name="password" type="password" autoComplete="current-password" required />
                 </label>

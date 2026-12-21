@@ -61,3 +61,4 @@
 
 ### DB-01 R02/Q37 · 2026-12-21
 Supabase 공식 Password-based Auth 문서 확인. 기존 SDK로 이메일·비밀번호를 Auth에 전송하고 앱 DB에 비밀번호를 저장하지 않는다. 신규 외부 자산 없음. 실사용 전 개인정보 검토는 HANDOFF 참조. 원격 own_approval 조건 확인. npm run check 중 서버 시작 실패 후 별도 Chromium e2e 5건 통과. 실제 로그인 대기.
+- 2026-12-21 DB-01 · 공식 Supabase JS signInWithPassword 문서 확인. 개인 이메일 입력 제거, 신규 자산 없음. npm run check 통과(단일 입력·내부 식별자 검증 포함). 서울 Auth 계정 0건. 예약 도메인 수용 여부, 가입 차단, 실제 인증 및 세션·시도 제한 설정 미검증. 배포 대기.
