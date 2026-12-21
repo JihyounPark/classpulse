@@ -12,6 +12,7 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.94.0",
@@ -20,6 +21,7 @@
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",

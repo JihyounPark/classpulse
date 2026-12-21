@@ -7,7 +7,12 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: "vite preview --host 127.0.0.1 --strictPort --bypass-lock",
+    command:
+      "vite build --outDir dist-e2e && vite preview --outDir dist-e2e --host 127.0.0.1 --strictPort --bypass-lock",
     url: baseURL,
+    env: {
+      VITE_SUPABASE_URL: "https://classpulse-test.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_only",
+    },
   },
 });

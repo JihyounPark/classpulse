@@ -1,11 +1,42 @@
 import { test, expect } from "@playwright/test";
+// Isolated HTTP contract fixtures used only in Playwright, never included in the app.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("started")) {
+      sessionStorage.setItem("started", "1");
+      localStorage.setItem(
+        "sb-classpulse-test-auth-token",
+        JSON.stringify({
+          user: { id: "test" },
+          access_token: "test",
+          refresh_token: "test",
+          expires_at: 4102444800,
+          token_type: "bearer",
+        }),
+      );
+    }
+  });
+  const rows: unknown[] = [];
+  await page.route("https://classpulse-test.supabase.co/**", (route) => {
+    const req = route.request();
+    if (req.url().includes("/auth/")) return route.fulfill({ status: 204 });
+    if (req.url().includes("/instructors"))
+      return route.fulfill({ json: [{ user_id: "test" }] });
+    if (req.method() === "POST") {
+      const item = req.postDataJSON();
+      rows.unshift(item);
+      return route.fulfill({ json: item, status: 201 });
+    }
+    return route.fulfill({ json: rows });
+  });
+});
 for (const width of [360, 1280])
   test("create and preview poll " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).click();
     await page.goto("./");
-    await click("교수자 데모");
+    await expect(page.getByText("등록된 문제가 없습니다.")).toBeVisible();
     await expect(page.getByText(/학생 화면|조교 데모/)).toHaveCount(0);
     await page.screenshot({
       path: "/tmp/list" + width + ".png",
@@ -42,6 +73,7 @@ for (const width of [360, 1280])
     await page.getByLabel("보기 1").fill("예");
     await page.getByLabel("보기 2").fill("아니요");
     await click("문제 등록");
+    await expect(page.getByText("문제를 저장했습니다.")).toBeVisible();
     await page.reload();
     await page.getByRole("button", { name: /1주차/ }).click();
     await expect(page.getByText("기초 통계 › 1주차")).toBeVisible();
@@ -51,23 +83,23 @@ for (const width of [360, 1280])
       page.getByRole("heading", { name: "연습이 더 필요합니까?" }),
     ).toBeVisible();
     await click("Log out");
-    await expect(page.getByText("Join class", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Sign in with Google", { exact: true }),
+    ).toBeVisible();
   });
-test("blocked storage keeps the question draft", async ({ page }) => {
-  await page.addInitScript(() => {
-    Storage.prototype.setItem = () => {
-      throw new Error("Storage unavailable");
-    };
-  });
-  await page.goto("./#/teacher");
+test("failed insert retains draft", async ({ page }) => {
+  await page.goto("./");
   await page.getByRole("button", { name: "문제 출제" }).click();
-  await expect(page.locator("select").last()).toBeDisabled();
-  await page.locator("select").first().selectOption({ label: "컴퓨팅 기초" });
-  await page.locator("select").last().selectOption({ label: "조건과 반복" });
-  await page.locator("textarea").fill("예시 질문");
-  await page.getByLabel("보기 1").fill("가");
-  await page.getByLabel("보기 2").fill("나");
-  await page.getByRole("button", { name: "문제 등록" }).click();
-  await expect(page.getByRole("alert")).toContainText("저장하지 못했습니다");
-  await expect(page.locator("textarea")).toHaveValue("예시 질문");
+  await page.locator("select").first().selectOption("new");
+  await page.getByLabel("교과목 (필수) 이름").fill("test");
+  await page.locator("textarea").fill("draft");
+  await page.getByLabel("보기 1").fill("a");
+  await page.getByLabel("보기 2").fill("b");
+  await page.route("**/rest/v1/questions*", (r) =>
+    r.fulfill({ status: 403, json: { message: "denied" } }),
+  );
+  await page.getByText("문제 등록").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("textarea")).toHaveValue("draft");
+  await expect(page.getByText("문제를 저장했습니다.")).toHaveCount(0);
 });

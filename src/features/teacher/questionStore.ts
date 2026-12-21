@@ -5,56 +5,63 @@ export type Question = {
   prompt: string;
   options: string[];
 };
-export const examples: Question[] = [
-  {
-    id: "a",
-    course: "컴퓨팅 기초",
-    topic: "변수와 자료형",
-    prompt: "값을 저장할 때 사용하는 것은?",
-    options: ["변수", "조건문", "반복문", "주석"],
-  },
-  {
-    id: "b",
-    course: "컴퓨팅 기초",
-    topic: "변수와 자료형",
-    prompt: "정수형의 예를 고르세요.",
-    options: ["42", "3.14", "“Hello”"],
-  },
-  {
-    id: "c",
-    course: "컴퓨팅 기초",
-    topic: "조건과 반복",
-    prompt: "어떤 개념을 더 연습하고 싶나요?",
-    options: ["조건문", "반복문", "함수"],
-  },
-  {
-    id: "d",
-    course: "데이터 읽기",
-    topic: "",
-    prompt: "시간에 따른 변화를 어떻게 표현할까요?",
-    options: ["선 그래프", "원 그래프", "표"],
-  },
-];
-const key = "classpulse.demo.questions.v1";
-export function loadQuestions(): Question[] {
-  const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+import { createClient } from "@supabase/supabase-js";
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const client =
+  /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
+  key?.startsWith("sb_publishable_")
+    ? createClient(url, key, { auth: { flowType: "pkce" } })
+    : null;
+const fields = "id,course,topic,prompt,options";
+function parseQuestion(q: Question) {
   if (
-    !Array.isArray(data) ||
-    !data.every(
-      (q) =>
-        q &&
-        [q.id, q.course, q.topic, q.prompt].every(
-          (x) => typeof x === "string",
-        ) &&
-        Array.isArray(q.options) &&
-        q.options.every((x: unknown) => typeof x === "string"),
-    )
+    !q ||
+    ![q.id, q.course, q.topic, q.prompt].every((s) => typeof s === "string") ||
+    !Array.isArray(q.options) ||
+    !q.options.every((s) => typeof s === "string")
   )
-    throw Error("Invalid question data");
-  return data;
+    throw Error("Invalid question");
+  return q;
 }
-export function register(question: Question) {
-  const next = [question, ...loadQuestions()];
-  localStorage.setItem(key, JSON.stringify(next));
-  return next;
+export async function loadQuestions() {
+  if (!client) throw Error("Missing configuration");
+  const items: Question[] = [];
+  for (;;) {
+    const { data, error } = await client
+      .from("questions")
+      .select(fields)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(items.length, items.length + 99);
+    if (error) throw error;
+    items.push(...data.map(parseQuestion));
+    if (data.length < 100) return items;
+  }
+}
+export async function register(q: Question) {
+  if (!client) throw Error("Missing configuration");
+  const { data, error } = await client
+    .from("questions")
+    .insert(q)
+    .select(fields)
+    .single();
+  if (error) {
+    if (error.code !== "23505") throw error;
+    const existing = await client
+      .from("questions")
+      .select(fields)
+      .eq("id", q.id)
+      .single();
+    if (
+      !existing.data ||
+      JSON.stringify(existing.data.options) !== JSON.stringify(q.options) ||
+      existing.data.prompt !== q.prompt ||
+      existing.data.topic !== q.topic ||
+      existing.data.course !== q.course
+    )
+      throw error;
+    return parseQuestion(existing.data);
+  }
+  return parseQuestion(data);
 }

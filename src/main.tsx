@@ -1,17 +1,12 @@
 import { Questions } from "./features/teacher/Questions";
-import { Dashboard } from "./features/teacher/Dashboard";
+import {
+  client,
+  loadQuestions,
+  type Question,
+} from "./features/teacher/questionStore";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Activity,
-  Languages,
-  Moon,
-  Sun,
-  ShieldCheck,
-  ArrowLeft,
-} from "lucide-react";
-import { messages } from "./i18n/messages";
-import { Join } from "./features/student/Join";
+import { Activity, Languages, Moon, Sun } from "lucide-react";
 import { Button } from "./components/ui/button";
 import "./styles/main.css";
 function preference(key: string) {
@@ -26,9 +21,100 @@ function App() {
     preference("lang") === "en" ? "en" : "ko",
   );
   const [dark, setDark] = useState(() => preference("theme") === "dark");
-  const [hash, setHash] = useState(location.hash);
-  const t = messages[lang];
-  const staff = hash === "#/teacher" || hash === "#/ta";
+  const en = lang === "en";
+  const t = (ko: string, english: string) => (en ? english : ko);
+  const [status, setStatus] = useState<
+    "waiting" | "login" | "denied" | "failed" | "ready"
+  >("waiting");
+  const [items, setItems] = useState<Question[]>([]);
+  const [signed, setSigned] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [authError, setAuthError] = useState(false);
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    let currentUser: string | undefined;
+    const db = client;
+    async function refresh() {
+      const { data, error } = await db.auth.getSession();
+      if (!active) return;
+      if (error) throw error;
+      setSigned(!!data.session);
+      currentUser = data.session?.user.id;
+      if (!data.session) {
+        setItems([]);
+        setStatus("login");
+        return;
+      }
+      const approval = await db
+        .from("instructors")
+        .select("user_id")
+        .eq("user_id", data.session.user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (approval.error) throw approval.error;
+      if (!approval.data) {
+        setStatus("denied");
+        return;
+      }
+      const rows = await loadQuestions();
+      if (active) {
+        setItems(rows);
+        setStatus("ready");
+      }
+    }
+    const {
+      data: { subscription },
+    } = db.auth.onAuthStateChange((event, session) => {
+      if (
+        event === "SIGNED_IN" &&
+        currentUser &&
+        currentUser !== session?.user.id
+      ) {
+        active = false;
+        setItems([]);
+        setStatus("waiting");
+        setRetry((n) => n + 1);
+      }
+      if (event === "SIGNED_OUT") {
+        active = false;
+        setSigned(false);
+        setItems([]);
+        setStatus("login");
+      }
+    });
+    refresh().catch(() => {
+      if (active) setStatus("failed");
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [retry]);
+  async function logout() {
+    if (!client) return;
+    setAuthError(false);
+    try {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      history.replaceState(null, "", location.pathname);
+    } catch {
+      setAuthError(true);
+    }
+  }
+  async function login() {
+    if (!client) return;
+    setAuthError(false);
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: location.origin + location.pathname },
+      });
+      if (error) throw error;
+    } catch {
+      setAuthError(true);
+    }
+  }
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.classList.toggle("dark", dark);
@@ -39,21 +125,11 @@ function App() {
       /* Preferences stay in memory when storage is blocked. */
     }
   }, [lang, dark]);
-  useEffect(() => {
-    function navigate() {
-      setHash(location.hash);
-    }
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  }, []);
-  useEffect(() => {
-    document.querySelector("main")?.focus();
-  }, [hash]);
   return (
     <>
       <header className="flex items-center justify-between px-[5%] py-5">
         <a
-          href="#/"
+          href="./"
           className="flex items-center gap-2 text-xl sm:text-2xl font-bold tracking-tight"
         >
           <Activity className="bg-blue-700 text-white rounded-xl p-1.5 size-9" />
@@ -66,66 +142,79 @@ function App() {
             onClick={() => setLang(lang === "ko" ? "en" : "ko")}
           >
             <Languages />
-            {t.language}
+            {en ? "한국어" : "English"}
           </Button>
           <Button
             variant="ghost"
             className="px-3"
-            aria-label={t.theme[Number(dark)]}
+            aria-label={
+              dark
+                ? t("라이트 모드", "Light mode")
+                : t("다크 모드", "Dark mode")
+            }
             onClick={() => setDark(!dark)}
           >
             {dark ? <Sun /> : <Moon />}
           </Button>
         </div>
       </header>
-      <main tabIndex={-1} className={staff ? "workspace" : ""}>
-        {hash !== "#/teacher" && (
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-sm font-semibold accent">
-            <span className="size-2 rounded-full bg-blue-500" />
-            {t.demo}
-          </div>
+      <main className={status === "ready" ? "workspace" : ""}>
+        {authError && (
+          <p role="alert">
+            {t("인증 처리에 실패했습니다.", "Authentication failed.")}
+          </p>
         )}
-        {hash === "#/teacher" ? (
-          <Questions en={lang === "en"} />
-        ) : staff ? (
-          <Dashboard key={hash} lang={lang} ta={hash === "#/ta"} />
-        ) : hash === "#/join" ? (
-          <>
-            <h1>{t.room}</h1>
-            <p>{t.roomHint}</p>
-            <Button className="mt-6" onClick={() => (location.hash = "/")}>
-              <ArrowLeft />
-              {t.back}
-            </Button>
-          </>
+        {status === "ready" ? (
+          <Questions en={en} initial={items} logout={logout} />
         ) : (
           <>
-            <Join t={t} />
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {["teacher", "ta"].map((role, i) => (
+            <h1>{t("교수자 로그인", "Instructor sign-in")}</h1>
+            {!client ? (
+              <p role="status">
+                {t(
+                  "데이터베이스 연결 설정이 필요합니다. 아직 문제를 등록하거나 조회할 수 없습니다.",
+                  "Database setup required. Creating and viewing questions is unavailable.",
+                )}
+              </p>
+            ) : status === "waiting" ? (
+              <p role="status">{t("연결 확인 중…", "Connecting…")}</p>
+            ) : status === "login" ? (
+              <Button className="mt-6 w-full" onClick={login}>
+                {t("Google로 로그인", "Sign in with Google")}
+              </Button>
+            ) : status === "denied" ? (
+              <p role="alert">
+                {t(
+                  "승인된 교수자만 접근할 수 있습니다.",
+                  "Only approved instructors can access questions.",
+                )}
+              </p>
+            ) : (
+              <>
+                <p role="alert">
+                  {t(
+                    "문제를 불러오지 못했습니다.",
+                    "Could not load questions.",
+                  )}
+                </p>
                 <Button
-                  key={role}
-                  variant="outline"
-                  className="text-sm px-3"
-                  onClick={() => (location.hash = "/" + role)}
+                  onClick={() => {
+                    setStatus("waiting");
+                    setRetry((r) => r + 1);
+                  }}
                 >
-                  {
-                    (lang === "ko"
-                      ? ["교수자 데모", "조교 데모"]
-                      : ["Instructor demo", "TA demo"])[i]
-                  }
+                  {t("다시 시도", "Retry")}
                 </Button>
-              ))}
-            </div>
+              </>
+            )}
+            {signed && (
+              <Button variant="outline" className="mt-4" onClick={logout}>
+                {t("로그아웃", "Log out")}
+              </Button>
+            )}
           </>
         )}
       </main>
-      {hash !== "#/teacher" && (
-        <footer className="flex items-center justify-center gap-2 text-sm px-4 py-6">
-          <ShieldCheck size={18} />
-          {t.privacy}
-        </footer>
-      )}
     </>
   );
 }
