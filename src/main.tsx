@@ -102,17 +102,29 @@ function App() {
       setAuthError(true);
     }
   }
-  async function login() {
+  const [busy, setBusy] = useState(false);
+  async function login(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
     if (!client) return;
+    setBusy(true);
     setAuthError(false);
     try {
-      const { error } = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: location.origin + location.pathname },
+      const { error } = await client.auth.signInWithPassword({
+        email: String(fields.get("email")).trim(),
+        password: String(fields.get("password")),
       });
       if (error) throw error;
+      setStatus("waiting");
+      setRetry((n) => n + 1);
     } catch {
       setAuthError(true);
+      const password = form.querySelector<HTMLInputElement>("input[type=password]");
+      if (password) password.value = "";
+    } finally {
+      setBusy(false);
     }
   }
   useEffect(() => {
@@ -179,9 +191,17 @@ function App() {
             ) : status === "waiting" ? (
               <p role="status">{t("연결 확인 중…", "Connecting…")}</p>
             ) : status === "login" ? (
-              <Button className="mt-6 w-full" onClick={login}>
-                {t("Google로 로그인", "Sign in with Google")}
-              </Button>
+              <form className="login mt-6 text-left" onSubmit={login}>
+                <label>{t("이메일", "Email")}
+                  <input name="email" type="email" autoComplete="username" required />
+                </label>
+                <label>{t("비밀번호", "Password")}
+                  <input name="password" type="password" autoComplete="current-password" required />
+                </label>
+                <Button type="submit" className="mt-4 w-full" disabled={busy}>
+                  {busy ? t("로그인 중…", "Signing in…") : t("로그인", "Sign in")}
+                </Button>
+              </form>
             ) : status === "denied" ? (
               <p role="alert">
                 {t(

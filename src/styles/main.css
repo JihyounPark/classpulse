@@ -176,3 +176,4 @@ main.workspace {
 .questions section.panel {
   padding: clamp(18px, 3vw, 38px);
 }
+.login input { letter-spacing: normal; font-size: 1rem; font-weight: 400; }

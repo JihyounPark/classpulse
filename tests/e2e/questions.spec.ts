@@ -84,7 +84,7 @@ for (const width of [360, 1280])
     ).toBeVisible();
     await click("Log out");
     await expect(
-      page.getByText("Sign in with Google", { exact: true }),
+      page.getByText("Sign in", { exact: true }),
     ).toBeVisible();
   });
 test("failed insert retains draft", async ({ page }) => {

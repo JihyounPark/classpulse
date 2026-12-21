@@ -11,7 +11,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const client =
   /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
   key?.startsWith("sb_publishable_")
-    ? createClient(url, key, { auth: { flowType: "pkce" } })
+    ? createClient(url, key, { auth: { detectSessionInUrl: false } })
     : null;
 const fields = "id,course,topic,prompt,options";
 function parseQuestion(q: Question) {
