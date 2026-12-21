@@ -1,14 +1,14 @@
 # ClassPulse — 개발 진행 현황 (PROGRESS)
 
 최종 갱신: 2026-12-21 · 기획 v1.2
-상태: **기획 완료 / 개발 시작 전**
+상태: **클라우드 기본 환경 구축 완료 / Phase 0 계획 승인 대기**
 이 파일은 전체 프로젝트의 누적 진행 현황이다. 완료·미검증·차단 상태를 사실대로 기록하고 세션마다 전체 내용을 재작성하지 않는다. 기능 상세는 PRD/ROADMAP, 검증 기준은 TEST_PLAN, 기술 결정은 DECISIONS를 참조한다.
 
 ## 기준 상태
 - 확정: PRD R01~R39 및 REQUIREMENTS_TRACE Q1~66, v1.1 변경 사항, v1.2 작업 관리 규칙.
 - 기술: React/TypeScript/Tailwind CSS/shadcn/ui/Vite, ECharts/WordCloud, GitHub Public/Actions/Pages, Supabase Free, Vitest/Playwright.
 - 운영비 0원 필수, 로컬 개발 환경 설치 금지. 실제 학생 데이터·문제·정답·비밀키·백업은 공개 저장소에 금지.
-- GitHub repo/브랜치/커밋/PR: 이 패키지 작성 시 미확인(개발 작업 없음).
+- GitHub repo/브랜치/커밋/PR: Public main f5b5091, 작업 docs/p0-plan. 착수 시 열린 PR 0건.
 - Supabase/배포 URL: 미설정 또는 미확인. 실제 서비스 시험 없음.
 - 최초 개발 목표: Phase 0 계획 제출 및 교수자 승인. 승인 전 개발 시작 금지.
 
@@ -28,17 +28,17 @@
 상태값: 미착수 / 진행 중 / 구현·검증 대기 / 검증 완료 / 차단. 검증 완료는 해당 범위에 한하며 출시 승인이 아니다. 실제로 시작한 작업만 행을 추가하고 관련 Phase와 요구사항 ID를 연결한다.
 | 작업 ID·Phase | 요구사항/목표 | 상태 | 검증 근거(명령·결과/참조) | 브랜치/PR·반영 상태 | 남은 일 |
 |---|---|---|---|---|---|
-| P0-PLAN | Phase 0 계획·범위·검증 순서 | 미착수 | 없음 | 미확인 | 사용자 승인 |
+| P0-ENV | R38 클라우드 기본 환경 | 검증 완료 | Node v24.22.3, npm 11.19.1, git ls-remote origin HEAD 일치 | docs/p0-plan | 앱 의존성은 승인 후 |
+| P0-PLAN | Phase 0 계획·범위·검증 순서 | 진행 중 | PHASE0_PLAN.md, Q66개/R39개/T33개 번호 검사 통과 | docs/p0-plan 문서 PR 준비 | 교수자 승인 |
 
 ## 현재 차단/승인/위험
-- 저장소 연결 및 Phase 0 시작 승인 전. 코드 수정·배포·운영 DB 작업은 아직 없다.
+- Phase 0 계획 승인 전. 코드 수정·배포·운영 DB 작업은 아직 없다.
 - 무료 서비스 사용 한도, 동일 학교 Wi-Fi에서의 인증, 150명 부하, 보안, 백업 복구는 미검증. 관련 검증은 ROADMAP 및 TEST_PLAN 참조.
 - AI 이용량 실측 없음. EXPERIMENT_LOG의 사용량 표는 측정 시 갱신.
 
 ## 다음 우선순위
-1. GitHub 저장소에 기획 문서 업로드 및 Codex 연결.
-2. 최초 기획 인계 프롬프트로 Phase 0 계획만 수립하고 승인받기.
-3. 승인 후 작은 기능 단위 구현/검증 및 인계.
+1. PHASE0_PLAN.md 승인 후 P0-01 시작 화면과 검증 환경 구현.
+2. 각 PR 검증 후 기록 갱신. 배포는 별도 승인.
 
 ## 갱신 규칙
 - 체크포인트마다 날짜, 현재 Phase/작업 ID, 완료 범위, 테스트 결과, Git/PR 상태, 차단 및 다음 단계만 업데이트한다.
