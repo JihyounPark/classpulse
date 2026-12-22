@@ -1,3 +1,4 @@
+import { simulateRound, classSize } from "./simulation";
 import { Results } from "./Results";
 import { Projection } from "./Projection";
 import { useEffect, useRef, useState } from "react";
@@ -24,20 +25,25 @@ export function HostPoll({
   menu: () => void;
 }) {
   const t = (ko: string, eng: string) => (en ? eng : ko);
+  const [simulation, setSimulation] = useState<Host | null>(null);
+  const sample = useRef<ReturnType<typeof simulateRound> | null>(null);
   const {
-    state: room,
+    state: live,
     busy,
     failed,
     ready,
-    left,
-    send,
+    left: liveLeft,
+    send: sendLive,
     refresh,
   } = usePoll<Host>(
     client,
     { question: group?.id ?? q.id, action: "resume" },
     false,
     !!group,
+    !!simulation,
   );
+  const room = simulation ?? live;
+  const left = simulation ? Math.ceil(simulation.remaining) : liveLeft;
   const p = room?.prepared ? null : room;
   const [automatic, setAutomatic] = useState(false);
   const [items, update] = useState(() => {
@@ -74,6 +80,64 @@ export function HostPoll({
   const n = Number(seconds);
   const valid = Number.isInteger(n) && n >= 1 && n <= 86400;
   const canStart = ready && !failed && !busy && valid && !!first && !missing;
+  function simulate(index = 0, previous?: Host, auto = automatic) {
+    const read = simulateRound(
+      chosen,
+      group?.id,
+      n,
+      changes,
+      auto,
+      index,
+      previous,
+    );
+    sample.current = read;
+    setSimulation(read(performance.now()));
+  }
+  function stopSimulation() {
+    sample.current = null;
+    setSimulation(null);
+    setView({ stats: false });
+  }
+  const running = !!simulation && simulation.remaining > 0;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => {
+      const current = sample.current?.(performance.now());
+      if (!current) return;
+      if (
+        !current.remaining &&
+        current.automatic &&
+        current.position !== undefined &&
+        current.position < chosen.length
+      )
+        simulate(current.position);
+      else setSimulation(current);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [running, simulation?.id]);
+  async function send(body: Record<string, unknown>) {
+    if (!simulation) return sendLive(body);
+    const index = (simulation.position ?? 1) - 1;
+    switch (body.action) {
+      case "close": {
+        const current = sample.current?.(performance.now()) ?? simulation;
+        const final = { ...current, remaining: 0, automatic: false };
+        sample.current = null;
+        setSimulation(final);
+        break;
+      }
+      case "retry":
+        simulate(index, simulation, false);
+        break;
+      case "next":
+        simulate(index + 1, undefined, false);
+        break;
+      case "finish":
+        stopSimulation();
+        break;
+    }
+    return true;
+  }
   function start() {
     if (canStart)
       void send({
@@ -88,7 +152,7 @@ export function HostPoll({
     p && (group ? p.group_id !== group.id : p.question !== q.id) && !resume;
   const hasNext = !!p?.session && (p.position ?? 0) < (p.size ?? 0);
   async function leave(destination: () => void) {
-    if (p && closed && !hasNext && !p.finished && !p.blocked) {
+    if (!simulation && p && closed && !hasNext && !p.finished && !p.blocked) {
       if (!(await send({ action: "finish", poll: p.id }))) return;
     }
     destination();
@@ -146,6 +210,25 @@ export function HostPoll({
         <div className="grid gap-5 md:grid-cols-[minmax(270px,32%)_1fr] items-start">
           <aside className="panel grid gap-4">
             {progress}
+            {simulation && (
+              <div className="grid gap-2 rounded-xl bg-blue-500/10 p-3">
+                <strong className="accent">
+                  {t(
+                    "시뮬레이션 · 가상 학생 " + classSize + "명",
+                    "Simulation · " + classSize + " virtual students",
+                  )}
+                </strong>
+                <span className="text-sm">
+                  {t(
+                    "실제 투표에는 저장되지 않습니다.",
+                    "No live votes are recorded.",
+                  )}
+                </span>
+                <Button variant="outline" onClick={stopSimulation}>
+                  {t("시뮬레이션 종료", "End simulation")}
+                </Button>
+              </div>
+            )}
             {room?.room && room.code && (!p || active || hasNext) && (
               <Invitation
                 key={room.room}
@@ -270,6 +353,13 @@ export function HostPoll({
                   {t("QR 참여자", "Joined")} {room?.participants ?? "—"}
                   {t("명", "")}
                 </strong>
+                <Button
+                  variant="outline"
+                  disabled={!canStart}
+                  onClick={() => simulate()}
+                >
+                  {t("시뮬레이션 시작하기", "Start simulation")}
+                </Button>
                 <Button disabled={!canStart} onClick={start}>
                   {t("시작하기", "Start")}
                 </Button>
@@ -323,12 +413,14 @@ export function HostPoll({
                 >
                   {t("다음 문제 시작", "Start next question")}
                 </Button>
-                <p>
-                  {t(
-                    "학생들은 같은 링크에서 대기합니다. 30분 내에 다음 문제를 시작하세요.",
-                    "Students stay on the same link. Start the next question within 30 minutes.",
-                  )}
-                </p>
+                {!simulation && (
+                  <p>
+                    {t(
+                      "학생들은 같은 링크에서 대기합니다. 30분 내에 다음 문제를 시작하세요.",
+                      "Students stay on the same link. Start the next question within 30 minutes.",
+                    )}
+                  </p>
+                )}
                 <Button
                   variant="outline"
                   disabled={busy}

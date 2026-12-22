@@ -25,7 +25,9 @@ export function Results({
           <section key={i} className="grow rounded-xl bg-blue-500/10 p-4">
             <strong className="accent">{label(i)}</strong>
             <div>
-              {t("응시자 / QR 참여자", "Responses / Joined")}{" "}
+              {poll.simulated
+                ? t("응시자 / 가상 학생", "Responses / Virtual students")
+                : t("응시자 / QR 참여자", "Responses / Joined")}{" "}
               <b>
                 {r.total} / {r.participants ?? "—"}
               </b>
@@ -48,7 +50,9 @@ export function Results({
       </div>
       <p className="text-sm">
         {t(
-          "보기 비율은 전체 QR 참여자 기준입니다.",
+          poll.simulated
+            ? "보기 비율은 전체 가상 학생 기준입니다."
+            : "보기 비율은 전체 QR 참여자 기준입니다.",
           "Option percentages use all participants.",
         )}{" "}
         {reveal &&

@@ -1,0 +1,47 @@
+import { expect, it } from "vitest";
+import { planVotes, simulateRound } from "../../src/features/poll/simulation";
+const q = {
+  id: "q",
+  prompt: "test",
+  course: "test",
+  topic: "",
+  options: ["a", "b", "c"],
+  correct_index: 1,
+};
+it("uses 50 independent positive normal response times and varies accuracy by run", () => {
+  let seed = 42;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const runs = Array.from({ length: 500 }, () => planVotes(q, random));
+  const votes = runs.flat();
+  expect(votes).toHaveLength(25000);
+  expect(
+    votes.every((v) => v.seconds > 0 && [0, 1, 2].includes(v.choice)),
+  ).toBe(true);
+  const mean = votes.reduce((s, v) => s + v.seconds, 0) / votes.length;
+  expect(mean).toBeCloseTo(5, 1);
+  expect(
+    Math.sqrt(
+      votes.reduce((s, v) => s + (v.seconds - mean) ** 2, 0) / votes.length,
+    ),
+  ).toBeCloseTo(1.5, 1);
+  const hits = runs.map((run) => run.filter((v) => v.choice === 1).length);
+  expect(Math.min(...hits)).toBeLessThan(15);
+  expect(Math.max(...hits)).toBeGreaterThan(40);
+});
+it("freezes totals at deadline and retains the first round on retry", () => {
+  const read = simulateRound([q], undefined, 5, false, false);
+  const first = read(performance.now() + 10000);
+  expect(first.remaining).toBe(0);
+  expect(read(performance.now() + 50000).counts).toEqual(first.counts);
+  const retry = simulateRound(
+    [q],
+    undefined,
+    60,
+    false,
+    false,
+    0,
+    first,
+  )(performance.now() + 60000);
+  expect(retry.history?.[0].counts).toEqual(first.counts);
+  expect(Object.values(retry.counts).reduce((a, b) => a + b, 0)).toBe(50);
+});

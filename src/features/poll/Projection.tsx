@@ -99,7 +99,9 @@ export function Projection({
           <main className="mx-auto max-w-6xl p-8 text-2xl">
             <div className="flex justify-between accent font-bold">
               <span>
-                ClassPulse · {poll.position} / {poll.size}
+                ClassPulse ·{" "}
+                {poll.simulated && t("시뮬레이션 · ", "Simulation · ")}
+                {poll.position} / {poll.size}
               </span>
               <span>{closed ? t("마감", "Closed") : clock(left)}</span>
             </div>
