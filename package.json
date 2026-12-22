@@ -9,7 +9,8 @@
     "lint": "eslint src tests",
     "test": "vitest run tests/unit",
     "e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e"
+    "check": "npm run check:fast && npm run build && npm run e2e",
+    "check:fast": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
