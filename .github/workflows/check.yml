@@ -7,13 +7,29 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- src public index.html student.html vite.config.ts package.json package-lock.json tsconfig.json; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          else
+            test "$?" -eq 1
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,23 +40,14 @@ jobs:
       - run: npm run check
       - name: Validate Pages artifact
         run: node scripts/check-pages-artifact.mjs
-  # Prepared but deliberately disabled. A separate explicit public-release
-  # approval and repository/DB verification are required before changing this.
-  pages:
-    if: ${{ false }}
+  build-pages:
     needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: classpulse-pages
-      cancel-in-progress: false
+    outputs:
+      instructor: ${{ steps.entries.outputs.instructor }}
+      student: ${{ steps.entries.outputs.student }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,7 +55,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
-      - uses: actions/configure-pages@v5
       - run: npm ci
       - name: Build Pages with approved publishable configuration
         env:
@@ -56,10 +62,42 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           node --input-type=module -e 'if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(process.env.VITE_SUPABASE_URL ?? "") || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "") || process.env.VITE_SUPABASE_PUBLISHABLE_KEY === "sb_publishable_test_only") process.exit(1)'
+          test "$VITE_SUPABASE_URL" != https://classpulse-test.supabase.co
           npm run build
           node scripts/check-pages-artifact.mjs
-      - uses: actions/upload-pages-artifact@v4
+      - id: entries
+        run: |
+          echo "instructor=$(sha256sum dist/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "student=$(sha256sum dist/student.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  pages:
+    needs: build-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Verify both published entry points
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+          INSTRUCTOR: ${{ needs.build-pages.outputs.instructor }}
+          STUDENT: ${{ needs.build-pages.outputs.student }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 12 "${SITE%/}/?v=$GITHUB_SHA" -o instructor.html &&
+               curl -fsSL --max-time 12 "${SITE%/}/student.html?v=$GITHUB_SHA" -o student.html &&
+               echo "$INSTRUCTOR  instructor.html" | sha256sum -c - &&
+               echo "$STUDENT  student.html" | sha256sum -c -; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
