@@ -1,3 +1,5 @@
+import { Groups, type Group } from "./Groups";
+import { HostPoll } from "../poll/HostPoll";
 import { useState, useRef, useEffect } from "react";
 import {
   Plus,
@@ -9,7 +11,7 @@ import {
   Eye,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { register, type Question } from "./questionStore";
+import { register, updateQuestion, type Question } from "./questionStore";
 
 function Category({
   label,
@@ -78,9 +80,13 @@ export function Questions({
   en,
   initial,
   logout,
+  menu,
+  present,
 }: {
   en: boolean;
   initial: Question[];
+  menu: () => void;
+  present: boolean;
   logout: () => void;
 }) {
   const t = (ko: string, english: string) => (en ? english : ko);
@@ -88,9 +94,12 @@ export function Questions({
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const courses = [...new Set(questions.map((q) => q.course))];
-  const [selected, setSelected] = useState<Question | null>(
-    questions[0] ?? null,
-  );
+  const [selected, setSelected] = useState<Question | null>(null);
+  const [editing, setEditing] = useState<Question | null>(null);
+  const [answer, setAnswer] = useState<number | null>(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [showContent, setShowContent] = useState(false);
+  const [reveal, setReveal] = useState(false);
   const [detail, setDetail] = useState(false);
   const [course, setCourse] = useState("");
   const [topic, setTopic] = useState("");
@@ -118,9 +127,20 @@ export function Questions({
     }
   }, [detail, selected]);
   function open(q: Question | null) {
+    setReveal(false);
     setSelected(q);
     setDetail(true);
     setSaved(false);
+  }
+  function edit(q: Question | null) {
+    setEditing(q);
+    setCourse(q?.course ?? "");
+    setTopic(q?.topic ?? "");
+    setPrompt(q?.prompt ?? "");
+    setOptions(q?.options ?? ["", ""]);
+    setAnswer(q?.correct_index ?? null);
+    setError(null);
+    open(null);
   }
   async function save() {
     if (busy) return;
@@ -133,6 +153,7 @@ export function Questions({
       topic: topic.trim(),
       prompt: prompt.trim(),
       options: choices,
+      correct_index: answer,
     };
     const body = JSON.stringify(values);
     if (attempt.current?.body !== body)
@@ -140,8 +161,14 @@ export function Questions({
     let q: Question;
     setBusy(true);
     try {
-      q = await register({ id: attempt.current.id, ...values });
-      setQuestions((old) => [q, ...old.filter((item) => item.id !== q.id)]);
+      q = editing
+        ? await updateQuestion({ id: editing.id, ...values })
+        : await register({ id: attempt.current.id, ...values });
+      setQuestions((old) =>
+        editing
+          ? old.map((item) => (item.id === q.id ? q : item))
+          : [q, ...old.filter((item) => item.id !== q.id)],
+      );
       attempt.current = null;
     } catch {
       return setError("save");
@@ -149,6 +176,8 @@ export function Questions({
       setBusy(false);
     }
     setCollapsed(collapsed.filter((c) => c !== q.course));
+    setEditing(null);
+    setAnswer(null);
     setCourse("");
     setTopic("");
     setPrompt("");
@@ -157,12 +186,29 @@ export function Questions({
     open(q);
     setSaved(true);
   }
+  if (present && selected)
+    return (
+      <HostPoll
+        q={selected}
+        group={group}
+        questions={questions}
+        en={en}
+        menu={menu}
+        back={() => {
+          setGroup(null);
+          setDetail(false);
+          setSelected(null);
+          setShowContent(false);
+        }}
+      />
+    );
   return (
     <div className="questions">
       <div className="flex items-center justify-between gap-2 mb-4">
-        <span className="accent text-sm font-semibold">
-          {t("교수자", "Instructor")}
-        </span>
+        <Button variant="outline" disabled={busy} onClick={menu}>
+          <ArrowLeft />
+          {t("메뉴", "Menu")}
+        </Button>
         <Button
           variant="outline"
           className="bg-[var(--panel)]"
@@ -175,17 +221,64 @@ export function Questions({
       </div>
       <div className="grid gap-5 md:grid-cols-[minmax(255px,32%)_1fr] items-start">
         <aside className={"panel " + (detail ? "hidden md:block" : "")}>
-          <div ref={create}>
-            <Button
-              className="w-full min-h-13"
-              disabled={busy}
-              onClick={() => open(null)}
-            >
-              <Plus />
-              {t("문제 출제", "New question")}
-            </Button>
+          <div ref={create} className="mb-4">
+            {present ? (
+              <>
+                <strong>{t("문제 내기", "Present questions")}</strong>
+              </>
+            ) : (
+              <Button
+                className="w-full min-h-13"
+                disabled={busy}
+                onClick={() => edit(null)}
+              >
+                <Plus />
+                {t("문제 출제", "New question")}
+              </Button>
+            )}
           </div>
-          <h2 className="mt-6">{t("내 문제", "My questions")}</h2>
+          <Groups
+            questions={questions}
+            en={en}
+            present={present}
+            startGroup={(g, first) => {
+              setGroup(g);
+              open(first);
+            }}
+            busy={busy}
+            open={open}
+          />
+          {present ? (
+            <div className="question-list-heading">
+              <h2>{t("한 문제 내기", "Single question")}</h2>
+              <div
+                className="list-view-switch"
+                role="group"
+                aria-label={t("문제 목록 표시 방식", "Question list view")}
+              >
+                {[false, true].map((content) => (
+                  <Button
+                    key={String(content)}
+                    variant="ghost"
+                    aria-pressed={showContent === content}
+                    onClick={() => {
+                      if (showContent === content) return;
+                      setShowContent(content);
+                      setSelected(null);
+                      setReveal(false);
+                      setDetail(false);
+                    }}
+                  >
+                    {content
+                      ? t("내용 보기", "Content")
+                      : t("번호로 보기", "Numbers")}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <h2>{t("문제 목록", "Question list")}</h2>
+          )}
           {!courses.length && (
             <p>{t("등록된 문제가 없습니다.", "No questions yet.")}</p>
           )}
@@ -216,7 +309,7 @@ export function Questions({
                   />
                 </button>
                 {!closed &&
-                  items.map((q) => (
+                  items.map((q, index) => (
                     <button
                       disabled={busy}
                       className="entry"
@@ -224,8 +317,12 @@ export function Questions({
                       aria-current={selected?.id === q.id}
                       onClick={() => open(q)}
                     >
-                      {q.topic && <small>{q.topic}</small>}
-                      <span className="line-clamp-2">{q.prompt}</span>
+                      {!present && q.topic && <small>{q.topic}</small>}
+                      <span className="line-clamp-2">
+                        {present && !showContent
+                          ? t("문제 ", "Question ") + (index + 1)
+                          : q.prompt}
+                      </span>
                     </button>
                   ))}
               </section>
@@ -242,6 +339,7 @@ export function Questions({
             disabled={busy}
             className="md:hidden mb-3 px-0 accent"
             onClick={() => {
+              setReveal(false);
               setDetail(false);
               requestAnimationFrame(() =>
                 create.current?.querySelector("button")?.focus(),
@@ -253,10 +351,32 @@ export function Questions({
           </Button>
           {selected ? (
             <>
-              <div className="row text-sm accent font-semibold">
-                <Eye size={18} />
-                {t("미리보기", "Preview")}
+              <div className="flex flex-wrap gap-2">
+                {[false, true].map((answerView) => (
+                  <Button
+                    key={String(answerView)}
+                    variant={reveal === answerView ? "default" : "outline"}
+                    className="min-w-27 px-2 text-sm"
+                    aria-pressed={reveal === answerView}
+                    onClick={() => setReveal(answerView)}
+                  >
+                    {reveal === answerView && <Eye aria-hidden="true" />}
+                    {answerView
+                      ? t("정답 보기", "Show answer")
+                      : t("문제 보기", "Question")}
+                  </Button>
+                ))}
+                {!present && (
+                  <Button variant="ghost" onClick={() => edit(selected)}>
+                    {t("수정", "Edit")}
+                  </Button>
+                )}
               </div>
+              {reveal && selected.correct_index === null && (
+                <p role="status">
+                  {t("지정된 정답이 없습니다.", "No correct answer set.")}
+                </p>
+              )}
               {saved && (
                 <p role="status">
                   {t("문제를 저장했습니다.", "Question saved.")}
@@ -271,17 +391,35 @@ export function Questions({
               {selected.options.map((o, i) => (
                 <div
                   key={i}
-                  className="flex gap-4 items-center border border-[var(--line)] p-4 rounded-xl mb-3"
+                  className={
+                    "flex gap-3 items-center border p-4 rounded-xl mb-3 " +
+                    (reveal && selected.correct_index === i
+                      ? "border-blue-500 bg-blue-500/10"
+                      : "border-[var(--line)]")
+                  }
                 >
                   <strong className="accent bg-blue-500/10 shrink-0 rounded-full size-8 grid place-items-center">
                     {i + 1}
                   </strong>
-                  {o}
+                  <span>{o}</span>
+                  {reveal && selected.correct_index === i && (
+                    <strong className="ml-auto shrink-0 accent">
+                      {t("✓ 정답", "✓ Correct")}
+                    </strong>
+                  )}
                 </div>
               ))}
             </>
+          ) : present ? (
+            <p>
+              {t(
+                "목록에서 문제를 선택하면 여기에 표시됩니다.",
+                "Select a question from the list to display it here.",
+              )}
+            </p>
           ) : (
             <form
+              key={editing?.id ?? "new"}
               onSubmit={(e) => {
                 e.preventDefault();
                 save();
@@ -289,7 +427,11 @@ export function Questions({
               onChange={() => setError(null)}
             >
               <fieldset disabled={busy}>
-                <h1>{t("문제 만들기", "Create a question")}</h1>
+                <h1>
+                  {editing
+                    ? t("문제 수정", "Edit question")
+                    : t("문제 만들기", "Create a question")}
+                </h1>
                 <p className="text-sm">
                   {t(
                     "단일 선택 · 보기를 두 개 이상 입력하세요.",
@@ -350,15 +492,32 @@ export function Questions({
                           )
                         }
                       />
+                      <label className="flex shrink-0 items-center gap-1 cursor-pointer text-sm">
+                        <input
+                          type="radio"
+                          name="answer"
+                          aria-label={t("정답 ", "Correct ") + (i + 1)}
+                          checked={answer === i}
+                          onChange={() => setAnswer(i)}
+                        />
+                        {t("정답", "Correct")}
+                      </label>
                       {options.length > 2 && (
                         <Button
                           variant="ghost"
                           aria-label={
                             t("보기 삭제 ", "Remove choice ") + (i + 1)
                           }
-                          onClick={() =>
-                            setOptions(options.filter((_, j) => i !== j))
-                          }
+                          onClick={() => {
+                            setOptions(options.filter((_, j) => i !== j));
+                            setAnswer(
+                              answer === null || answer === i
+                                ? null
+                                : answer > i
+                                  ? answer - 1
+                                  : answer,
+                            );
+                          }}
                         >
                           <X />
                         </Button>
@@ -373,6 +532,13 @@ export function Questions({
                   >
                     <Plus />
                     {t("보기 추가", "Add choice")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={answer === null}
+                    onClick={() => setAnswer(null)}
+                  >
+                    {t("정답 해제", "Clear answer")}
                   </Button>
                 </fieldset>
                 {error && (
@@ -394,10 +560,17 @@ export function Questions({
                   </p>
                 )}
                 <div className="flex justify-end mt-5">
+                  {editing && (
+                    <Button variant="ghost" onClick={() => open(editing)}>
+                      {t("취소", "Cancel")}
+                    </Button>
+                  )}
                   <Button type="submit" className="px-8 min-h-12">
                     {busy
                       ? t("저장 중…", "Saving…")
-                      : t("문제 등록", "Save question")}
+                      : editing
+                        ? t("수정 저장", "Save changes")
+                        : t("문제 등록", "Save question")}
                   </Button>
                 </div>
               </fieldset>

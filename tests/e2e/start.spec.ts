@@ -27,6 +27,7 @@ test("password retry and instructor approval", async ({ page }) => {
   await page.getByLabel("이메일").fill("test@example.invalid");
   const password = page.getByLabel("비밀번호");
   const submit = page.getByRole("button", { name:"로그인", exact:true });
+  await expect(submit).toHaveCSS("background-color", "rgb(49, 101, 196)");
   await password.fill("contract-test");
   await submit.click();
   await expect(page.getByRole("alert")).toContainText("실패");

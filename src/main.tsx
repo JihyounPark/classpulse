@@ -16,6 +16,91 @@ function preference(key: string) {
     return null;
   }
 }
+function Workspace({ en, logout }: { en: boolean; logout: () => void }) {
+  const [mode, setMode] = useState<"make" | "present" | null>(null);
+  const [items, setItems] = useState<Question[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  function menu() {
+    setItems(null);
+    setFailed(false);
+    setMode(null);
+  }
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) menu();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+  useEffect(() => {
+    if (!mode) return;
+    let active = true;
+    loadQuestions()
+      .then((rows) => {
+        if (active) setItems(rows);
+      })
+      .catch(() => {
+        if (active) {
+          setMode(null);
+          setFailed(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode]);
+  if (mode && items)
+    return (
+      <Questions
+        en={en}
+        initial={items}
+        logout={logout}
+        menu={menu}
+        present={mode === "present"}
+      />
+    );
+  return (
+    <section className="panel max-w-xl mx-auto grid gap-4">
+      <h1>{en ? "Instructor menu" : "교수자 메뉴"}</h1>
+      {(["make", "present"] as const).map((target) => (
+        <Button
+          key={target}
+          className="relative min-h-16 disabled:cursor-progress"
+          disabled={mode !== null}
+          aria-busy={mode === target}
+          onClick={() => {
+            setFailed(false);
+            setMode(target);
+          }}
+        >
+          {target === "make"
+            ? en
+              ? "Create questions"
+              : "문제 만들기로 가기"
+            : en
+              ? "Present questions"
+              : "문제 내기로 가기"}
+          {mode === target && (
+            <span
+              aria-hidden="true"
+              className="menu-spinner absolute right-3 size-4 rounded-full border-2 border-white border-t-transparent motion-safe:animate-spin"
+            />
+          )}
+        </Button>
+      ))}
+      {failed && (
+        <p role="alert">
+          {en
+            ? "Could not load questions. Select a menu option to retry."
+            : "문제를 불러오지 못했습니다. 메뉴를 다시 선택해 주세요."}
+        </p>
+      )}
+      <Button variant="ghost" onClick={logout}>
+        {en ? "Log out" : "로그아웃"}
+      </Button>
+    </section>
+  );
+}
 function App() {
   const [lang, setLang] = useState<"ko" | "en">(() =>
     preference("lang") === "en" ? "en" : "ko",
@@ -26,7 +111,7 @@ function App() {
   const [status, setStatus] = useState<
     "waiting" | "login" | "denied" | "failed" | "ready"
   >("waiting");
-  const [items, setItems] = useState<Question[]>([]);
+
   const [signed, setSigned] = useState(false);
   const [retry, setRetry] = useState(0);
   const [authError, setAuthError] = useState(false);
@@ -42,7 +127,6 @@ function App() {
       setSigned(!!data.session);
       currentUser = data.session?.user.id;
       if (!data.session) {
-        setItems([]);
         setStatus("login");
         return;
       }
@@ -57,11 +141,7 @@ function App() {
         setStatus("denied");
         return;
       }
-      const rows = await loadQuestions();
-      if (active) {
-        setItems(rows);
-        setStatus("ready");
-      }
+      if (active) setStatus("ready");
     }
     const {
       data: { subscription },
@@ -72,14 +152,14 @@ function App() {
         currentUser !== session?.user.id
       ) {
         active = false;
-        setItems([]);
+
         setStatus("waiting");
         setRetry((n) => n + 1);
       }
       if (event === "SIGNED_OUT") {
         active = false;
         setSigned(false);
-        setItems([]);
+
         setStatus("login");
       }
     });
@@ -121,7 +201,9 @@ function App() {
       setRetry((n) => n + 1);
     } catch {
       setAuthError(true);
-      const password = form.querySelector<HTMLInputElement>("input[type=password]");
+      const password = form.querySelector<HTMLInputElement>(
+        "input[type=password]",
+      );
       if (password) password.value = "";
     } finally {
       setBusy(false);
@@ -144,7 +226,7 @@ function App() {
           href="./"
           className="flex items-center gap-2 text-xl sm:text-2xl font-bold tracking-tight"
         >
-          <Activity className="bg-blue-700 text-white rounded-xl p-1.5 size-9" />
+          <Activity className="bg-[#224F9E] text-white rounded-xl p-1.5 size-9" />
           ClassPulse
         </a>
         <div className="flex items-center">
@@ -177,7 +259,7 @@ function App() {
           </p>
         )}
         {status === "ready" ? (
-          <Questions en={en} initial={items} logout={logout} />
+          <Workspace en={en} logout={logout} />
         ) : (
           <>
             <h1>{t("교수자 로그인", "Instructor sign-in")}</h1>
@@ -192,14 +274,28 @@ function App() {
               <p role="status">{t("연결 확인 중…", "Connecting…")}</p>
             ) : status === "login" ? (
               <form className="login mt-6 text-left" onSubmit={login}>
-                <label>{t("이메일", "Email")}
-                  <input name="email" type="email" autoComplete="username" required />
+                <label>
+                  {t("이메일", "Email")}
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                  />
                 </label>
-                <label>{t("비밀번호", "Password")}
-                  <input name="password" type="password" autoComplete="current-password" required />
+                <label>
+                  {t("비밀번호", "Password")}
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
                 </label>
                 <Button type="submit" className="mt-4 w-full" disabled={busy}>
-                  {busy ? t("로그인 중…", "Signing in…") : t("로그인", "Sign in")}
+                  {busy
+                    ? t("로그인 중…", "Signing in…")
+                    : t("로그인", "Sign in")}
                 </Button>
               </form>
             ) : status === "denied" ? (

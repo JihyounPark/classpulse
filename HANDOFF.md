@@ -1,9 +1,9 @@
-# ClassPulse · 2026-12-21
+# ClassPulse · 2026-12-22
 - 매 세션 SESSION_START.md를 먼저 읽고 종료 의사 표현 시 새 문구로 교체한다. 세부 절차는 AGENTS.md 참조.
 - 상시 필수 (다음 인계에도 유지) — AGENTS.md의 공개 서비스 법적 위험 점검에 따라 변경 전·공개 전 저작권, 이용허락, 출처 표기, 개인정보 보호와 기타 법적 위험을 확인하고 기록한다. 실사용 전 Supabase 인증·로그와 학생 정보의 처리 근거, 국외 이전, 고지·파기 및 학교 규정 확인 필요.
-- DB-01 단일 선택 문제 등록·재로그인 조회 검증 완료. 다음 목표는 PR #5 검토(권한 격리와 저장 실패 후 재시도 검증 범위 확인). 실제 문제를 변경하거나 예제 데이터를 넣지 않는다.
-- feat/db-questions PR #5 초안(종료 기록 직전 294def1, base feat/question-workspace), #1~4 미병합. 재개 시 git status -sb, git log -1, gh pr list 대조.
-- 기존 샘플 및 시뮬레이션 경로 제거. 이전 브라우저 입력분은 읽거나 삭제·전송하지 않는다. src/main.tsx, features/teacher/questionStore.ts와 Questions.tsx, supabase/migrations 참조.
-- 서울 classpulse-dev-kr Free에 questions 및 20261221130708_password 적용 완료. 재적용 금지. 유럽 프로젝트 유지. R02/Q37은 본인 수업 전용 관리자 등록 이메일·비밀번호 로그인, 학생 무로그인. Google·조교·외부 확장은 재설계 시까지 보류.
-- 사용자가 가입 차단·계정 생성 완료 보고(가입 차단 설정은 직접 조회 불가). 소유자와 일치하는 확인된 계정 1명만 승인 완료. 재등록 금지. 문제 1건.
-- Sites 소유자 전용 v5에서 사용자 본인 확인 완료. 서울 DB 집계로 승인 교수자 소유와 저장 이후 재로그인 확인. 비밀번호·원문·개인 식별자 공유 금지. 실계정 간 격리·실제 수업은 미검증. 운영비 월 0원, URL은 코드 블록으로만 제공.
+- 이후 세션부터 AGENTS.md의 프로젝트 승인 기준 적용. 과거 개별 승인 기록은 반복 승인 요건이 아니다.
+- 최신 교수자 v21 소유자 전용 배포. HostPoll.tsx, RunOrder.tsx 및 live.spec.ts 변경. 미리보기와 출제 선택 분리, 문제당 시간 명시. 학생 v3 유지.
+- 교수자 v20 소유자 전용 배포. Groups.tsx, Questions.tsx, main.css 및 questions.spec.ts 변경. 문제 내기 제목과 작은 버튼 배치 검증. 학생 사이트 v3 유지.
+- 교수자 v19 소유자 전용, 학생 v3 공개. 서울 poll_rooms 적용 완료. src/features/poll, Questions.tsx, student.tsx, main.css, package 및 QR 고지, tests 변경. 사전 링크·코드·QR과 그룹 순서 및 자동 진행 검증. 다음 목표는 실제 휴대폰·스크린 연결 확인.
+- main 통합 기준은 work 1bb12a7. PR #1~5의 변경 포함. 이후 로컬 중간 이력은 비공개로 유지. npm run check 통과. 다음 목표는 실기기에서 QR 접속과 그룹 진행 확인. 실제 수업 부하 미검증.
+- 서울 DB 인증·정답·수정·그룹·투표·poll_rooms 적용 완료. 재적용 및 계정 재등록 금지. 실제 문항 유지. 학생 사이트와 투표 API 외 공개 확대·파괴적 작업·비용 발생 전 승인. 월 0원, 모바일 URL은 코드 블록으로만 제공.

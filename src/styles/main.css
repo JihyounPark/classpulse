@@ -177,3 +177,96 @@ main.workspace {
   padding: clamp(18px, 3vw, 38px);
 }
 .login input { letter-spacing: normal; font-size: 1rem; font-weight: 400; }
+.questions input[type="radio"] { width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+
+/* Fast requests finish before the indicator becomes visible. */
+@keyframes show-menu-progress {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+.menu-spinner {
+  animation: show-menu-progress 300ms step-end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-spinner {
+    animation: show-menu-progress 300ms step-end, spin 800ms linear infinite;
+  }
+}
+
+.group-dialog {
+  margin: auto;
+  width: min(540px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(16px, 4vw, 28px);
+  background: var(--panel);
+  color: inherit;
+  border-radius: 20px;
+}
+.group-dialog::backdrop { background: #09132980; }
+.group-dialog input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #3165c4;
+}
+
+.join-screen {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: var(--panel);
+  color: inherit;
+  padding: 4rem 1rem 1rem;
+}
+.join-screen[open] { display: grid; align-items: center; }
+.join-screen::backdrop { background: var(--panel); }
+.join-screen svg[role="img"], .join-screen svg[width="512"] {
+  width: min(85vw, 48dvh);
+  height: auto;
+}
+.join-screen strong { font-size: clamp(1rem, 3vw, 3rem); overflow-wrap: anywhere; }
+.join-screen b { font-size: clamp(1.7rem, min(8vw, 9dvh), 7rem); color: var(--accent); }
+.questions .run-order input[type=checkbox] {
+  width: 20px; height: 20px; padding: 0; flex-shrink: 0; accent-color: #3165c4;
+}
+
+.question-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.workspace .question-list-heading h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.list-view-switch {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.list-view-switch button {
+  min-height: 42px;
+  padding: 0 7px;
+  border-block: 7px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px / 14px;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 500;
+}
+.list-view-switch button[aria-pressed="true"] {
+  background-color: #e8f0fb;
+  color: #30578a;
+  font-weight: 650;
+}
+.dark .list-view-switch button[aria-pressed="true"] {
+  background-color: #283f5d;
+  color: #c7ddff;
+}

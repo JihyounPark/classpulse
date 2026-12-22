@@ -1,25 +1,16 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { setup } from "../database";
 import { it, expect } from "vitest";
 it("enforces approvals, account isolation, validation and persisted reads in PostgreSQL", async () => {
   const db = new PGlite();
   try {
-    await db.exec(`create schema auth; create role anon; create role authenticated;
-create table auth.users(id uuid primary key);
-create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
-create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('amr',jsonb_build_array(jsonb_build_object('method',current_setting('app.method'))),'app_metadata',jsonb_build_object('provider',current_setting('app.provider')))$$;
-grant usage on schema auth to authenticated;
-insert into auth.users select md5(i::text)::uuid from generate_series(1,3)i;`);
-    await db.exec(
-      readFileSync("supabase/migrations/20261221125257_questions.sql", "utf8"),
-    );
-    await db.exec(readFileSync("supabase/migrations/20261221130708_password.sql", "utf8"));
-    await db.exec(`insert into instructors select md5(i::text)::uuid,true from generate_series(1,2)i;
-set role anon;`);
+    await setup(db);
     await expect(db.exec("select * from questions")).rejects.toThrow(
       /permission denied/,
     );
-    await db.exec(`set role authenticated; set app.method='password'; set app.provider='email'`);
+    await db.exec(
+      `set role authenticated; set app.method='password'; set app.provider='email'`,
+    );
     const asUser = (i: number) =>
       db.query("select set_config('app.uid',md5($1),false)", [String(i)]);
     const save = (opts: string[], id = "1") =>
@@ -45,14 +36,271 @@ set role anon;`);
     await save(["a", "b"]);
     await expect(save(["a", "b"])).rejects.toThrow(/duplicate/);
     expect(await read()).toEqual([{ prompt: "poll" }]);
+    await expect(
+      db.exec("update questions set correct_index=2"),
+    ).rejects.toThrow(/check constraint/);
+    await db.exec("update questions set correct_index=1,prompt='updated'");
+    await expect(
+      db.exec("update questions set owner_id=auth.uid()"),
+    ).rejects.toThrow(/permission denied/);
+    const group =
+      "insert into question_groups(id,name,question_ids) values(gen_random_uuid(),'quiz',array[md5('1')::uuid])";
+    await db.exec(group);
+    await expect(db.exec(group)).rejects.toThrow(/duplicate/);
+    await db.exec("update question_groups set name='revised'");
+    await db.exec("set role anon");
+    await expect(db.exec("select * from question_groups")).rejects.toThrow(
+      /permission denied/,
+    );
+    await db.exec("set role authenticated");
     await asUser(2);
+    await expect(db.exec(group)).rejects.toThrow(/row-level security/);
+    expect((await db.query("select * from question_groups")).rows).toEqual([]);
+    expect(
+      (await db.query("update question_groups set name='other' returning id"))
+        .rows,
+    ).toEqual([]);
+    expect(
+      (await db.query("update questions set correct_index=0 returning id"))
+        .rows,
+    ).toEqual([]);
     expect(await read()).toEqual([]);
     await asUser(1);
+    expect(
+      (await db.query("select correct_index,prompt from questions")).rows,
+    ).toEqual([{ correct_index: 1, prompt: "updated" }]);
     await db.exec(
       "reset role; update instructors set active=false; set role authenticated",
     );
     expect(await read()).toEqual([]);
     await expect(save(["a", "b"], "2")).rejects.toThrow(/row-level security/);
+  } finally {
+    await db.close();
+  }
+}, 30000);
+
+it("enforces poll isolation, one vote, changes, and deadlines", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await expect(db.exec("select * from live_votes")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(db.exec("select manage_poll('resume',null)")).rejects.toThrow(
+      /permission denied/,
+    );
+    await db.exec(`set role authenticated; set app.method='password'; set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,options,correct_index) values(md5('q')::uuid,'course','question',array['a','b'],0)`);
+    const run = async (sql: string) =>
+      (
+        await db.query<{
+          result: {
+            id: string;
+            mine: number;
+            counts: Record<string, number>;
+            remaining: number;
+          };
+        }>("select " + sql + " as result")
+      ).rows[0].result;
+    for (const changes of [false, true]) {
+      const start =
+        "manage_poll('start',md5('q')::uuid,null,60," + changes + ")";
+      const { id } = await run(start);
+      expect((await run(start)).id).toBe(id);
+      await db.exec("select set_config('app.uid',md5('2'),false)");
+      const close = "manage_poll('close',null,'" + id + "')";
+      await expect(run(close)).rejects.toThrow();
+      await db.exec("set role anon");
+      expect(
+        await run("respond_poll(gen_random_uuid(),gen_random_uuid())"),
+      ).toEqual({ remaining: 0 });
+      await expect(db.exec("select * from live_polls")).rejects.toThrow(
+        /permission denied/,
+      );
+      const vote = (i: number) =>
+        run("respond_poll('" + id + "',md5('v')::uuid," + i + ")");
+      await expect(vote(2)).rejects.toThrow();
+      const first = await vote(0);
+      expect(first.mine).toBe(0);
+      expect(Object.keys(first).sort()).toEqual([
+        "changes",
+        "mine",
+        "options",
+        "prompt",
+        "remaining",
+      ]);
+      expect((await vote(1)).mine).toEqual(changes ? 1 : 0);
+      await db.exec(
+        "set role authenticated; select set_config('app.uid',md5('1'),false)",
+      );
+      const result = await run(close);
+      expect(result.counts).toEqual({ [changes ? 1 : 0]: 1 });
+      expect(await vote(1)).toEqual({ remaining: 0 });
+    }
+    const timed = await run("manage_poll('start',md5('q')::uuid,null,1,true)");
+    await db.exec("select pg_sleep(1.05)");
+    expect(
+      await run("respond_poll('" + timed.id + "',gen_random_uuid(),0)"),
+    ).toEqual({ remaining: 0 });
+  } finally {
+    await db.close();
+  }
+}, 30000);
+
+it("separates group rounds, rejects stale votes and expires the shared link", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated; set app.method='password'; set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,options,correct_index) select md5(i::text)::uuid,'c',i::text,array['a','b'],0 from generate_series(1,3)i;
+ insert into question_groups(id,name,question_ids) values(md5('g')::uuid,'test',array[md5('2')::uuid,md5('1')::uuid,md5('3')::uuid]);`);
+    async function run(sql: string) {
+      return (
+        await db.query<{
+          v: {
+            id: string;
+            session: string;
+            prompt: string;
+            mine: number;
+            remaining: number;
+          };
+        }>("select " + sql + " as v")
+      ).rows[0].v;
+    }
+    const host = (action: string, id?: string) =>
+      run(
+        "manage_group_poll('" +
+          action +
+          "',md5('g')::uuid," +
+          (id ? "'" + id + "'" : "null") +
+          ",60,false)",
+      );
+    const first = await host("start");
+    expect(first.prompt).toBe("2");
+    await expect(host("next", first.id)).rejects.toThrow();
+    const read = (seen?: string) =>
+      run(
+        "group_ballot('" +
+          first.session +
+          "',md5('v')::uuid" +
+          (seen ? ",'" + seen + "',1" : "") +
+          ")",
+      );
+    await db.exec("set role anon");
+    await expect(host("resume")).rejects.toThrow();
+    await expect(db.exec("select * from group_sessions")).rejects.toThrow();
+    expect(Object.keys(await read()).sort()).toEqual([
+      "changes",
+      "mine",
+      "options",
+      "position",
+      "prompt",
+      "remaining",
+      "round",
+      "size",
+      "waiting",
+    ]);
+    expect((await read(first.id)).mine).toBe(1);
+    await db.exec(
+      "set role authenticated; select set_config('app.uid',md5('2'),false)",
+    );
+    await expect(host("start")).rejects.toThrow();
+    await db.exec("select set_config('app.uid',md5('1'),false)");
+    await host("close", first.id);
+    expect(await read()).toEqual({ waiting: true, remaining: 0 });
+    expect((await host("resume")).id).toBe(first.id);
+    const second = await host("next", first.id);
+    expect(second.prompt).toBe("1");
+    await expect(host("next", first.id)).rejects.toThrow();
+    expect((await read(first.id)).mine).toBeNull();
+    await host("close", second.id);
+    await host("finish", second.id);
+    expect(await read()).toEqual({ remaining: 0 });
+  } finally {
+    await db.close();
+  }
+}, 30000);
+
+it("keeps rooms private until start, honors order, skips unchecked questions and advances on server time", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated; set app.method='password'; set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,options,correct_index) select md5(i::text)::uuid,'c',i::text,array['a','b'],0 from generate_series(1,3)i;
+ insert into question_groups(id,name,question_ids) values(md5('g')::uuid,'test',array[md5('2')::uuid,md5('1')::uuid,md5('3')::uuid]);`);
+    async function run(sql: string) {
+      return (
+        await db.query<{
+          v: {
+            id: string;
+            room: string;
+            code: string;
+            prompt: string;
+            mine: number;
+            remaining: number;
+            position: number;
+          };
+        }>("select " + sql + " as v")
+      ).rows[0].v;
+    }
+    const prepared = await run("manage_room('resume',md5('g')::uuid,true)");
+    const room = "'" + prepared.room + "'";
+    const host = (action: string, items: string, poll = "null") =>
+      run(
+        "manage_room('" +
+          action +
+          "',md5('g')::uuid,true," +
+          room +
+          "," +
+          poll +
+          ",2,false,true," +
+          items +
+          ")",
+      );
+    const ballot = (seen = "null", selection = "null") =>
+      run(
+        "room_ballot(" +
+          room +
+          ",md5('vote')::uuid," +
+          seen +
+          "," +
+          selection +
+          ")",
+      );
+    await db.exec("set role anon");
+    await expect(db.exec("select * from poll_rooms")).rejects.toThrow();
+    await expect(run("advance_room(" + room + ")")).rejects.toThrow();
+    expect(await run("join_room('" + prepared.code + "')")).toEqual(
+      prepared.room,
+    );
+    expect(await ballot("null", "0")).toEqual({
+      remaining: 0,
+      waiting: true,
+      lobby: true,
+    });
+    await db.exec("set role authenticated");
+    await expect(host("start", "array[gen_random_uuid()]")).rejects.toThrow();
+    await expect(
+      host("start", "array[md5('1')::uuid,md5('1')::uuid]"),
+    ).rejects.toThrow();
+    const first = await host("start", "array[md5('3')::uuid,md5('1')::uuid]");
+    expect(first.prompt).toBe("3");
+    const id = "'" + first.id + "'";
+    expect((await ballot(id, "0")).mine).toBe(0);
+    await db.exec("set role anon; select pg_sleep(2.05)");
+    const next = await ballot(id, "0");
+    expect(next.prompt).toBe("1");
+    expect(next.mine).toBeNull();
+    expect(next.position).toBe(2);
+    await db.exec("set role authenticated");
+    const last = await host("status", "null", id);
+    expect(last.position).toBe(2);
+    await host("close", "null", "'" + last.id + "'");
+    expect(await run("join_room('" + prepared.code + "')")).toBeNull();
+    expect((await ballot()).remaining).toBe(0);
   } finally {
     await db.close();
   }

@@ -1,0 +1,209 @@
+import { test, expect } from "@playwright/test";
+import { PGlite } from "@electric-sql/pglite";
+import jsQR from "jsqr";
+import { setup } from "../database";
+
+test("instructor and independent student browsers share live SQL totals", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const db = new PGlite();
+  const student = await browser.newPage({
+    viewport: { width: 360, height: 760 },
+    locale: "ko-KR",
+  });
+  const second = await browser.newPage({ locale: "ko-KR" });
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated; set app.method='password'; set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,options,correct_index) values(md5('q')::uuid,'course','fixture',array['alpha','beta'],0)`);
+    await db.exec(`insert into questions(id,course,prompt,options) values(md5('next')::uuid,'course','second fixture',array['gamma','delta']);
+    insert into question_groups(id,name,question_ids) values(md5('g')::uuid,'Review',array[md5('q')::uuid,md5('next')::uuid]);`);
+    const rows = (
+      await db.query(
+        "select id,course,topic,prompt,options,correct_index from questions",
+      )
+    ).rows;
+    const groups = (
+      await db.query("select id,name,question_ids from question_groups")
+    ).rows;
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "sb-classpulse-test-auth-token",
+        JSON.stringify({
+          user: { id: "test" },
+          access_token: "test",
+          refresh_token: "test",
+          expires_at: 4102444800,
+          token_type: "bearer",
+        }),
+      ),
+    );
+    for (const tab of [page, student, second]) {
+      await tab.route(
+        "https://classpulse-test.supabase.co/**",
+        async (route) => {
+          const req = route.request();
+          if (req.url().includes("/instructors"))
+            return route.fulfill({ json: [{ user_id: "test" }] });
+          if (req.url().includes("/question_groups"))
+            return route.fulfill({ json: groups });
+          if (req.url().includes("/questions"))
+            return route.fulfill({ json: rows });
+          const params = req.postDataJSON();
+          const host = req.url().includes("/rpc/manage");
+          if (tab !== page) expect(host).toBe(false);
+          const join = req.url().includes("join_room");
+          const sql = host
+            ? "select manage_room($1,$2,$3,$4,$5,$6,$7,$8,$9) as result"
+            : join
+              ? "select join_room($1) as result"
+              : "select room_ballot($1,$2,$3,$4) as result";
+          const values = host
+            ? [
+                params.action,
+                params.question,
+                params.grouped,
+                params.room ?? null,
+                params.poll ?? null,
+                params.seconds ?? null,
+                params.changes ?? false,
+                params.automatic ?? false,
+                params.selected ?? null,
+              ]
+            : join
+              ? [params.code]
+              : [
+                  params.poll,
+                  params.participant,
+                  params.seen ?? null,
+                  params.selection ?? null,
+                ];
+          const row = (await db.query<{ result: object }>(sql, values)).rows[0];
+          await route.fulfill({ json: row.result });
+        },
+      );
+    }
+    await page.goto("./");
+    await page.getByText("문제 내기로 가기").click();
+    await page.getByText("문제 1").click();
+    const link = await page.getByLabel("학생 참여 링크").inputValue();
+    await page.getByText("참여코드/QR코드 보여주기").click();
+    const screen = page.getByRole("dialog");
+    const code = await screen.locator("b").innerText();
+    const pixels = await screen
+      .locator("svg[width='512']")
+      .evaluate(async (svg) => {
+        const img = new Image();
+        img.src =
+          "data:image/svg+xml;charset=utf-8," +
+          encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = c.height = 260;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(img, 0, 0, 260, 260);
+        return Array.from(ctx.getImageData(0, 0, 260, 260).data);
+      });
+    expect(jsQR(new Uint8ClampedArray(pixels), 260, 260)?.data).toBe(link);
+    await screen.getByText("닫기").click();
+    await student.goto(link);
+    await second.goto("./student.html");
+    await second.getByLabel("참여코드").fill(code);
+    await second.getByText("참여하기").click();
+    for (const tab of [student, second]) {
+      await expect(tab.getByText(/입장 완료/)).toBeVisible();
+      await expect(tab.getByText("alpha")).toHaveCount(0);
+    }
+    await page.getByLabel("응답 방식").selectOption("edit");
+    const stats = page.getByRole("button", { name: "실시간 통계" });
+    const preview = page.getByRole("button", { name: "미리보기" });
+    await expect(preview).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "시작하기", exact: true }).click();
+    await expect(stats).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("0명", { exact: true })).toHaveCount(2);
+    await preview.click();
+    await expect(page.getByText("0명", { exact: true })).toHaveCount(0);
+    await stats.click();
+    await expect(page.getByText("✓ 정답")).toHaveCount(0);
+    await expect(page.getByLabel("학생 참여 링크")).toHaveValue(link);
+    await student.getByText("alpha").click();
+    await expect(student.getByText("1번 응답 완료")).toBeVisible();
+    await second.getByText("beta").click();
+    await expect(page.getByText("2명 응답")).toBeVisible();
+    await student.getByText("beta").click();
+    await expect(page.getByText("2명", { exact: true })).toBeVisible();
+    await student.reload();
+    await expect(student.getByText("2번 응답 완료")).toBeVisible();
+    expect(
+      await student.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(360);
+    await page.getByText("마감하기").click();
+    await expect(page.getByText("최종 집계")).toBeVisible();
+    await expect(student.getByText(/마감되었거나/)).toBeVisible({
+      timeout: 8000,
+    });
+    await expect(page.getByText("다음 문제 시작")).toHaveCount(0);
+    await page.getByText("목록으로").click();
+    await page.getByText("Review").click();
+    await expect(page.getByText("Review · 1 / 2")).toBeVisible();
+    await page.getByRole("button", { name: "시작하기", exact: true }).click();
+    const groupLink = await page.getByLabel("학생 참여 링크").inputValue();
+    expect(groupLink).toContain("#room/");
+    await student.goto(groupLink);
+    await student.getByText("alpha").click();
+    await expect(student.getByText("1번 응답 완료")).toBeVisible();
+    await expect(student.getByText("gamma")).toHaveCount(0);
+    await page.getByText("마감하기").click();
+    await expect(student.getByText(/기다려/)).toBeVisible({ timeout: 8000 });
+    await page.getByText("다음 문제 시작").click();
+    await expect(page.getByText("Review · 2 / 2")).toBeVisible();
+    await expect(page.getByLabel("학생 참여 링크")).toHaveValue(groupLink);
+    await expect(page.getByText("0명 응답")).toBeVisible();
+    await student.getByText("delta").click();
+    await expect(page.getByText("1명 응답")).toBeVisible();
+    await page.getByText("마감하기").click();
+    await expect(page.getByText(/그룹 완료/)).toBeVisible();
+    await expect(student.getByText(/마감되었거나/)).toBeVisible({
+      timeout: 8000,
+    });
+    await page.getByText(/그룹 완료/).click();
+    await page.getByText("Review").click();
+    await expect(page.getByText("Review · 1 / 2")).toBeVisible();
+    const secondBox = page.getByRole("checkbox", { name: /second fixture/ });
+    await page.getByRole("button", { name: "실시간 통계" }).click();
+    await page.getByRole("button", { name: /second fixture/ }).click();
+    await expect(page.getByText("gamma")).toBeVisible();
+    await expect(secondBox).toBeChecked();
+    await secondBox.uncheck();
+    await page.getByRole("button", { name: "1. fixture" }).click();
+    await expect(page.getByText("alpha")).toBeVisible();
+    await page.getByRole("button", { name: /second fixture/ }).click();
+    await expect(secondBox).not.toBeChecked();
+    await expect(page.getByText("gamma")).toBeVisible();
+    await secondBox.check();
+    await page.getByLabel("문제 넘기기").selectOption("auto");
+    await page.getByRole("button", { name: "2번 위로" }).click();
+    await page.getByRole("checkbox").last().uncheck();
+    await expect(page.getByText("Review · 1 / 1")).toBeVisible();
+    await page.getByRole("checkbox").last().check();
+    await page.getByLabel("자동 마감 · 한 문제당 풀이 시간(초)").fill("5");
+    const autoLink = await page.getByLabel("학생 참여 링크").inputValue();
+    expect(autoLink).not.toBe(groupLink);
+    await student.goto(autoLink);
+    await expect(student.getByText(/입장 완료/)).toBeVisible();
+    await page.getByText("참여코드/QR코드 보여주기").click();
+    await screen.getByText("시작하기").click();
+    await expect(screen).not.toBeVisible();
+    await expect(student.getByText("gamma")).toBeVisible();
+    await expect(student.getByText("alpha")).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("Review · 2 / 2")).toBeVisible();
+    await expect(page.getByText(/그룹 완료/)).toBeVisible({ timeout: 8000 });
+  } finally {
+    await student.close();
+    await second.close();
+    await db.close();
+  }
+});

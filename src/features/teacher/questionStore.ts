@@ -4,6 +4,7 @@ export type Question = {
   topic: string;
   prompt: string;
   options: string[];
+  correct_index: number | null;
 };
 import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -13,12 +14,16 @@ export const client =
   key?.startsWith("sb_publishable_")
     ? createClient(url, key, { auth: { detectSessionInUrl: false } })
     : null;
-const fields = "id,course,topic,prompt,options";
+const fields = "id,course,topic,prompt,options,correct_index";
 function parseQuestion(q: Question) {
   if (
     !q ||
     ![q.id, q.course, q.topic, q.prompt].every((s) => typeof s === "string") ||
     !Array.isArray(q.options) ||
+    (q.correct_index !== null &&
+      (!Number.isInteger(q.correct_index) ||
+        q.correct_index < 0 ||
+        q.correct_index >= q.options.length)) ||
     !q.options.every((s) => typeof s === "string")
   )
     throw Error("Invalid question");
@@ -56,6 +61,7 @@ export async function register(q: Question) {
     if (
       !existing.data ||
       JSON.stringify(existing.data.options) !== JSON.stringify(q.options) ||
+      existing.data.correct_index !== q.correct_index ||
       existing.data.prompt !== q.prompt ||
       existing.data.topic !== q.topic ||
       existing.data.course !== q.course
@@ -63,5 +69,17 @@ export async function register(q: Question) {
       throw error;
     return parseQuestion(existing.data);
   }
+  return parseQuestion(data);
+}
+
+export async function updateQuestion({ id, ...values }: Question) {
+  if (!client) throw Error("Missing configuration");
+  const { data, error } = await client
+    .from("questions")
+    .update(values)
+    .eq("id", id)
+    .select(fields)
+    .single();
+  if (error) throw error;
   return parseQuestion(data);
 }

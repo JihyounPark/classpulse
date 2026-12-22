@@ -3,5 +3,13 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 export default defineConfig({
   base: "/classpulse/",
+  build: {
+    rollupOptions: {
+      input:
+        process.env.STUDENT_ONLY === "1"
+          ? { student: "student.html" }
+          : { app: "index.html", student: "student.html" },
+    },
+  },
   plugins: [react(), tailwind()],
 });
