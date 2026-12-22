@@ -41,6 +41,7 @@ test("instructor and independent student browsers share live SQL totals", async 
         }),
       ),
     );
+    const actions: string[] = [];
     for (const tab of [page, student, second]) {
       await tab.route(
         "https://classpulse-test.supabase.co/**",
@@ -54,6 +55,7 @@ test("instructor and independent student browsers share live SQL totals", async 
             return route.fulfill({ json: rows });
           const params = req.postDataJSON();
           const host = req.url().includes("/rpc/manage");
+          if (host) actions.push(params.action);
           if (tab !== page) expect(host).toBe(false);
           const join = req.url().includes("join_room");
           const sql = host
@@ -91,6 +93,17 @@ test("instructor and independent student browsers share live SQL totals", async 
     await page.getByText("문제 1").click();
     const link = await page.getByLabel("학생 참여 링크").inputValue();
     expect(new URL(link).pathname).toBe("/classpulse/student.html");
+    await page.getByText("시뮬레이션 시작하기").click();
+    await expect(page.getByText("시뮬레이션 · 가상 학생 50명")).toBeVisible();
+    await expect(page.getByText("50명 응답")).toBeVisible({ timeout: 16000 });
+    await page.getByText("마감하기").click();
+    await page.getByText("재응시", { exact: true }).click();
+    await expect(page.getByText("2차", { exact: true }).first()).toBeVisible();
+    await page.getByText("시뮬레이션 종료").click();
+    await expect(page.getByLabel("학생 참여 링크")).toHaveValue(link);
+    expect(
+      actions.every((action) => ["resume", "status"].includes(action)),
+    ).toBe(true);
     await page.getByText("참여코드/QR코드 보여주기").click();
     const screen = page.getByRole("dialog");
     const code = await screen.locator("b").innerText();

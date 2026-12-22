@@ -13,6 +13,7 @@ export type Poll = {
   changes: boolean;
 };
 export type Host = Poll & {
+  simulated?: boolean;
   participants?: number;
   correct?: number | null;
   history?: { participants: number; counts: Record<number, number> }[];
@@ -42,6 +43,7 @@ export function usePoll<T extends Poll>(
   args: Record<string, unknown>,
   student = false,
   grouped = false,
+  paused = false,
 ) {
   const [state, setState] = useState<T | null>(null);
   const [end, setEnd] = useState(0);
@@ -121,12 +123,13 @@ export function usePoll<T extends Poll>(
     }
   }
   useEffect(() => {
+    if (paused) return;
     void request();
     return () => {
       generation.current++;
       window.clearTimeout(timer.current);
     };
-  }, []);
+  }, [paused]);
   useEffect(() => {
     if (end <= Date.now()) return;
     const id = window.setInterval(
