@@ -1,7 +1,7 @@
 # ClassPulse 최신 인계
 
-- 2026-12-22 · SIM-50 (R18~20). b498b88 기반 feat/simulate-50. 교수자 전용 50명 시뮬레이션, 재응시 및 강의실 표시 추가. src/features/poll과 tests 변경. 중단 전 변경을 통합 Pages에 이식했고 학생 독립 클라이언트 및 학생 경로 검사를 보존했다.
-- 검증은 npm run check와 Pages 산출물 검사를 사용한다. 해당 커밋의 [GitHub Actions](https://github.com/JihyounPark/classpulse/actions/workflows/check.yml)에서 전체 검사와 배포 결과를 확인한다. 실제 기기와 서버 부하는 미검증이다.
+- 2026-12-22 · SIM-50 (R18~20). feat/simulate-50을 PR #12로 main 1ab81e4에 병합했다. 교수자 전용 50명 시뮬레이션, 재응시 및 강의실 표시 추가. src/features/poll과 tests 변경. 중단 전 변경을 통합 Pages에 이식했고 학생 독립 클라이언트 및 학생 경로 검사를 보존했다.
+- npm run check 통과(단위 6개, 브라우저 11개). [Pages 배포 기록](https://github.com/JihyounPark/classpulse/actions/runs/51141251196)에서 산출물 검사와 교수자·학생 HTML 게시 대조 성공. 실기기와 서버 부하는 미검증이다.
 - 승인 범위는 교수자 로그인 화면과 학생 투표 공개, main 앱 변경 시 검사 후 자동 배포다. 관리 기능은 승인 교수자 전용이다. 기존 교수자 Sites v22(소유자 전용)와 학생 v3는 복구용이다. 서울 Auth 설정은 사용자 보고 기준이다. 기존 migration 재적용·계정 재등록 금지. 모바일 주소는 코드 블록으로만 제공한다.
 - 다음 목표는 가상 문항으로 교수자 로그인 → 휴대폰 QR 입장 → 투표·마감 → 통계 공개 → 재응시 비교를 실기기에서 확인하는 것이다.
 - 실수업 전 개인정보·저작권·학교 규정·고지·국외 이전·보유 및 파기, 같은 출처 앱 신뢰 범위, 무료 한도·150명 부하·복구와 TEST_PLAN 출시 조건을 확인한다. 실제 수업 자료는 기록하지 않는다.
