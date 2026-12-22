@@ -39,7 +39,7 @@ export function Invitation({
   const t = (ko: string, eng: string) => (en ? eng : ko);
   const url =
     import.meta.env.VITE_STUDENT_URL ||
-    new URL("student.html", location.href).href;
+    new URL("students/", location.href).href;
   const link = url + "#room/" + room;
   const formatted = code.slice(0, 5) + " " + code.slice(5);
   function project() {

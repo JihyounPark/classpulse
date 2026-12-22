@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 
 const root = "dist";
-for (const entry of ["index.html", "student.html"]) {
+for (const entry of ["index.html", "student.html", "students/index.html"]) {
   const html = readFileSync(join(root, entry), "utf8");
   if (!html.includes("/classpulse/assets/") || !html.includes('id="root"')) {
     throw Error("Missing Pages entry or base path: " + entry);

@@ -1,7 +1,7 @@
 # ClassPulse — 최신 인계 (2026-12-22)
 
 - 제품 기준: main `47e5e0e`; 교수자 Sites v22(소유자 전용), 학생 v3(공개). 기존 문제·정답 및 서울 DB 유지. 적용 완료 migration(인증/문항/정답/그룹/투표/방/poll_attempts) 재적용·계정 재등록 금지.
-- 최근 제품 변경: src/features/poll, tests, supabase/migrations — 입장자 중복 제거, 마감 후 분포·정답 분리 공개, 재응시 비교. 기존 `npm run check` 통과(단위 4, E2E 10), 원격 RLS/호출 권한 확인. 실제 다기기·부하 미검증.
+- 88f186d에서 학생 전용 Pages가 이미 게시됨. 사용자가 Source를 GitHub Actions로 확인. fix/pages-preparation에서 기존 배포 작업을 제거하고 Pages job을 false로 고정. 기존 게시물은 별도 중단 전까지 남는다. 전환 준비 빌드의 루트는 교수자, students/ 및 student.html은 학생. 검증은 PROGRESS 참조.
 - **다음 목표 하나:** Pages 공개 여부 최종 승인 전 원격 Pages 게시 설정·Supabase 가입/익명 로그인·권한과 개인정보 대응을 확인하고, 전환 준비 PR에서 격리 검증 결과를 대조한다. 공개 승인 전 배포 및 workflow 활성화 금지. 이후 실제 휴대폰·스크린 그룹 투표 검증(수동 진행은 토론용).
 - 승인: AGENTS.md 기준. 학생 투표 사이트 및 투표 전용 API 외 공개 확대·데이터 삭제/손상 위험·비용 발생 전 승인. 교수자 사이트 소유자 전용 및 운영비 월 0원 유지. 모바일 URL은 코드 블록으로만 제공.
 - 남은 위험: 실수업 전 개인정보·저작권·출처 등 AGENTS.md의 법적 위험 점검, 학교 규정/고지/보유·파기·국외 이전, 무료 한도·150명 부하·실기기·복구 및 TEST_PLAN 필수 게이트. PROGRESS는 세부 상태, Git/PR은 변경 이력.

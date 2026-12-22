@@ -90,6 +90,7 @@ test("instructor and independent student browsers share live SQL totals", async 
     await page.getByText("문제 내기로 가기").click();
     await page.getByText("문제 1").click();
     const link = await page.getByLabel("학생 참여 링크").inputValue();
+    expect(new URL(link).pathname).toBe("/classpulse/students/");
     await page.getByText("참여코드/QR코드 보여주기").click();
     const screen = page.getByRole("dialog");
     const code = await screen.locator("b").innerText();
