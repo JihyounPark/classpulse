@@ -117,6 +117,9 @@ test("instructor and independent student browsers share live SQL totals", async 
       await expect(tab.getByText(/입장 완료/)).toBeVisible();
       await expect(tab.getByText("alpha")).toHaveCount(0);
     }
+    await expect(
+      page.getByRole("status").filter({ hasText: "QR 참여자 2명" }),
+    ).toBeVisible();
     await page.getByLabel("응답 방식").selectOption("edit");
     const stats = page.getByRole("button", { name: "실시간 통계" });
     const preview = page.getByRole("button", { name: "미리보기" });
@@ -142,10 +145,28 @@ test("instructor and independent student browsers share live SQL totals", async 
     ).toBe(360);
     await page.getByText("마감하기").click();
     await expect(page.getByText("최종 집계")).toBeVisible();
-    await expect(student.getByText(/마감되었거나/)).toBeVisible({
+    await expect(student.getByText(/기다려/)).toBeVisible({
       timeout: 8000,
     });
     await expect(page.getByText("다음 문제 시작")).toHaveCount(0);
+    const opening = page.waitForEvent("popup");
+    await page.getByText("통계 보여주기").click();
+    const screenWindow = await opening;
+    await expect(screenWindow.getByText("100%", { exact: true })).toBeVisible();
+    await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
+    await page.getByText("정답 공개").click();
+    await expect(screenWindow.getByText("정답 ✓")).toBeVisible();
+    await page.getByText("재응시", { exact: true }).click();
+    await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
+    await expect(
+      screenWindow.getByText("alpha", { exact: false }),
+    ).toBeVisible();
+    await student.getByText("alpha").click();
+    await expect(page.getByText("1명 응답")).toBeVisible();
+    await expect(page.getByText("2명", { exact: true })).toBeVisible();
+    await expect(page.getByText("50%", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 2", { exact: true })).toBeVisible();
+    await page.getByText("마감하기").click();
     await page.getByText("목록으로").click();
     await page.getByText("Review").click();
     await expect(page.getByText("Review · 1 / 2")).toBeVisible();
@@ -166,7 +187,7 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(page.getByText("1명 응답")).toBeVisible();
     await page.getByText("마감하기").click();
     await expect(page.getByText(/그룹 완료/)).toBeVisible();
-    await expect(student.getByText(/마감되었거나/)).toBeVisible({
+    await expect(student.getByText(/기다려/)).toBeVisible({
       timeout: 8000,
     });
     await page.getByText(/그룹 완료/).click();
@@ -201,6 +222,15 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(student.getByText("alpha")).toBeVisible({ timeout: 8000 });
     await expect(page.getByText("Review · 2 / 2")).toBeVisible();
     await expect(page.getByText(/그룹 완료/)).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText("통계 보여주기")).toBeVisible();
+    await page.getByText("재응시", { exact: true }).click();
+    await expect(student.getByText("alpha")).toBeVisible();
+    await expect(page.getByText("Review · 2 / 2")).toBeVisible();
+    await page.getByText("마감하기").click();
+    await page.getByText(/그룹 완료/).click();
+    await expect(student.getByText(/마감되었거나/)).toBeVisible({
+      timeout: 8000,
+    });
   } finally {
     await student.close();
     await second.close();

@@ -13,6 +13,9 @@ export type Poll = {
   changes: boolean;
 };
 export type Host = Poll & {
+  participants?: number;
+  correct?: number | null;
+  history?: { participants: number; counts: Record<number, number> }[];
   session?: string;
   automatic?: boolean;
   prepared?: boolean;
@@ -90,6 +93,7 @@ export function usePoll<T extends Poll>(
       setState((prev) => (student ? { ...prev, ...data } : data));
       if (
         ms > 0 ||
+        data.prepared ||
         data.waiting ||
         (data.automatic && data.position < data.size)
       ) {
@@ -100,9 +104,12 @@ export function usePoll<T extends Poll>(
           : { action: "status", poll: data.id };
         timer.current = window.setTimeout(
           () => request(next),
-          data.waiting ? 1500 : Math.min(student ? 3500 : 1000, ms + 40),
+          data.waiting || data.prepared
+            ? 1500
+            : Math.min(student ? 3500 : 1000, ms + 40),
         );
       }
+      return true;
     } catch {
       if (ticket !== generation.current) return;
       setFailed(true);
@@ -136,7 +143,7 @@ export function usePoll<T extends Poll>(
     send: (body: Record<string, unknown>) => request(body, true),
     refresh: () =>
       request(
-        state && "id" in state && !student && !grouped
+        state && "id" in state && !student
           ? { action: "status", poll: state.id }
           : {},
       ),

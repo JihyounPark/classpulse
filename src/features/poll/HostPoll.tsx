@@ -1,3 +1,5 @@
+import { Results } from "./Results";
+import { Projection } from "./Projection";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Eye, ChartColumn } from "lucide-react";
 import { Invitation } from "./Invitation";
@@ -84,6 +86,12 @@ export function HostPoll({
   const other =
     p && (group ? p.group_id !== group.id : p.question !== q.id) && !resume;
   const hasNext = !!p?.session && (p.position ?? 0) < (p.size ?? 0);
+  async function leave(destination: () => void) {
+    if (p && closed && !hasNext && !p.finished && !p.blocked) {
+      if (!(await send({ action: "finish", poll: p.id }))) return;
+    }
+    destination();
+  }
   const progress = group && (
     <strong className="accent">
       {p?.group_name ?? group.name} · {p?.position ?? (first ? 1 : 0)} /{" "}
@@ -93,11 +101,11 @@ export function HostPoll({
   return (
     <div className="questions">
       <div className="flex justify-between mb-4">
-        <Button disabled={busy} variant="outline" onClick={back}>
+        <Button disabled={busy} variant="outline" onClick={() => leave(back)}>
           <ArrowLeft />
           {t("문제 목록", "Questions")}
         </Button>
-        <Button disabled={busy} variant="ghost" onClick={menu}>
+        <Button disabled={busy} variant="ghost" onClick={() => leave(menu)}>
           {t("메뉴", "Menu")}
         </Button>
       </div>
@@ -122,7 +130,9 @@ export function HostPoll({
                 )
               : t("그룹 투표가 종료되었습니다.", "Group ended.")}
           </h1>
-          <Button onClick={back}>{t("목록으로", "Back to list")}</Button>
+          <Button onClick={() => leave(back)}>
+            {t("목록으로", "Back to list")}
+          </Button>
         </section>
       ) : other ? (
         <section className="panel">
@@ -138,6 +148,7 @@ export function HostPoll({
             {room?.room && room.code && (!p || active || hasNext) && (
               <Invitation
                 key={room.room}
+                participants={room.participants}
                 room={room.room}
                 code={room.code}
                 en={en}
@@ -254,6 +265,10 @@ export function HostPoll({
                     )}
                   </p>
                 )}
+                <strong className="accent text-center text-xl" role="status">
+                  {t("QR 참여자", "Joined")} {room?.participants ?? "—"}
+                  {t("명", "")}
+                </strong>
                 <Button disabled={!canStart} onClick={start}>
                   {t("시작하기", "Start")}
                 </Button>
@@ -278,13 +293,27 @@ export function HostPoll({
                 )}
               </>
             )}
-            <Button
-              disabled={!active || busy}
-              variant="outline"
-              onClick={() => send({ action: "close", poll: p?.id })}
-            >
-              {t("마감하기", "Close poll")}
-            </Button>
+            {p && (
+              <Projection
+                poll={p}
+                left={left}
+                en={en}
+                busy={busy || failed}
+                retry={() => {
+                  setView({ stats: true });
+                  void send({ action: "retry", poll: p.id });
+                }}
+              />
+            )}
+            {!closed && (
+              <Button
+                disabled={!active || busy}
+                variant="outline"
+                onClick={() => send({ action: "close", poll: p?.id })}
+              >
+                {t("마감하기", "Close poll")}
+              </Button>
+            )}
             {closed && hasNext ? (
               <>
                 <Button
@@ -309,7 +338,7 @@ export function HostPoll({
               </>
             ) : (
               closed && (
-                <Button onClick={back}>
+                <Button onClick={() => leave(back)}>
                   {group
                     ? t("그룹 완료 · 목록으로", "Group complete · Back")
                     : t("목록으로", "Back to list")}
@@ -372,38 +401,21 @@ export function HostPoll({
                 <h1 className="my-6 whitespace-pre-wrap">
                   {p?.prompt ?? preview?.prompt}
                 </h1>
-                {(p?.options ?? preview?.options ?? []).map((o, i) => {
-                  const count = p?.counts[i] ?? 0;
-                  return (
+                {stats && p ? (
+                  <Results poll={p} en={en} />
+                ) : (
+                  (p?.options ?? preview?.options ?? []).map((o, i) => (
                     <div
                       key={i}
-                      className="mb-3 rounded-xl border border-[var(--line)] p-4"
+                      className="mb-3 rounded-xl border border-[var(--line)] p-4 flex items-center gap-3"
                     >
-                      <div className="flex items-center gap-3">
-                        <strong className="accent bg-blue-500/10 shrink-0 rounded-full size-8 grid place-items-center">
-                          {i + 1}
-                        </strong>
-                        <span>{o}</span>
-                        {stats && p && (
-                          <strong className="ml-auto shrink-0">
-                            {count}
-                            {t("명", " votes")}
-                          </strong>
-                        )}
-                      </div>
-                      {stats && p && (
-                        <div className="mt-3 bg-blue-500/10 rounded-full">
-                          <div
-                            className="rounded-full bg-[#3165C4] h-2"
-                            style={{
-                              width: (total ? (count / total) * 100 : 0) + "%",
-                            }}
-                          />
-                        </div>
-                      )}
+                      <strong className="accent bg-blue-500/10 shrink-0 rounded-full size-8 grid place-items-center">
+                        {i + 1}
+                      </strong>
+                      <span>{o}</span>
                     </div>
-                  );
-                })}
+                  ))
+                )}
               </>
             )}
           </section>

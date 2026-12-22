@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 
 export function Invitation({
   start,
+  participants,
   canStart,
   failed,
   room,
@@ -12,6 +13,7 @@ export function Invitation({
   en,
 }: {
   start?: () => void;
+  participants?: number;
   canStart: boolean;
   failed: boolean;
   room: string;
@@ -99,15 +101,21 @@ export function Invitation({
       >
         <div className="absolute right-4 top-3 flex gap-2">
           {start && (
-            <Button
-              disabled={!canStart}
-              onClick={() => {
-                starting.current = true;
-                start();
-              }}
-            >
-              {t("시작하기", "Start")}
-            </Button>
+            <div className="grid gap-1 text-center">
+              <span>
+                {t("QR 참여자", "Joined")} {participants ?? "—"}
+                {t("명", "")}
+              </span>
+              <Button
+                disabled={!canStart}
+                onClick={() => {
+                  starting.current = true;
+                  start();
+                }}
+              >
+                {t("시작하기", "Start")}
+              </Button>
+            </div>
           )}
           <Button variant="outline" onClick={() => screen.current?.close()}>
             <X />

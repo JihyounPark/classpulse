@@ -300,7 +300,41 @@ it("keeps rooms private until start, honors order, skips unchecked questions and
     expect(last.position).toBe(2);
     await host("close", "null", "'" + last.id + "'");
     expect(await run("join_room('" + prepared.code + "')")).toBeNull();
-    expect((await ballot()).remaining).toBe(0);
+    expect(await ballot()).toMatchObject({ remaining: 0, waiting: true });
+    const lastId = "'" + last.id + "'";
+    await db.exec("set role anon");
+    await expect(db.exec("select * from room_entries")).rejects.toThrow();
+    await expect(host("retry", "null", lastId)).rejects.toThrow();
+    await db.exec("set role authenticated");
+    const attempt = await host("retry", "null", lastId);
+    expect(attempt).toMatchObject({
+      participants: 1,
+      correct: 0,
+      history: [{ counts: {}, participants: 1 }],
+    });
+    const attemptId = "'" + attempt.id + "'";
+    await expect(host("retry", "null", lastId)).rejects.toThrow();
+    await db.exec("set role anon");
+    const stale = await ballot(lastId, "1");
+    expect(stale.mine).toBeNull();
+    expect(stale).not.toHaveProperty("correct");
+    expect(stale).not.toHaveProperty("history");
+    expect((await ballot(attemptId, "1")).mine).toBe(1);
+    await run("room_ballot(" + room + ",md5('late')::uuid)");
+    await db.exec("set role authenticated");
+    await host("close", "null", attemptId);
+    const third = await host("retry", "null", attemptId);
+    expect(third).toMatchObject({
+      participants: 2,
+      counts: {},
+      history: [
+        { participants: 1, counts: {} },
+        { participants: 2, counts: { 1: 1 } },
+      ],
+    });
+    await host("close", "null", "'" + third.id + "'");
+    await host("finish", "null", "'" + third.id + "'");
+    expect(await ballot()).toMatchObject({ waiting: false });
   } finally {
     await db.close();
   }
