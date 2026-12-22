@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { client } from "../teacher/questionStore";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Poll = {
   position?: number;
@@ -38,6 +38,7 @@ export function clock(seconds: number) {
 
 // Keep only the latest server response. A submission supersedes an in-flight read.
 export function usePoll<T extends Poll>(
+  client: SupabaseClient | null,
   args: Record<string, unknown>,
   student = false,
   grouped = false,

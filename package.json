@@ -5,13 +5,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "STUDENT_ONLY=1 vite build --outDir dist-pages && node -e \"require('node:fs').copyFileSync('dist-pages/student.html', 'dist-pages/index.html')\"",
-    "test:pages": "playwright test --config playwright.pages.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
     "test": "vitest run tests/unit",
     "e2e": "playwright test",
-    "check": "npm run check:fast && npm run build && npm run e2e && npm run test:pages",
+    "check": "npm run check:fast && npm run build && npm run e2e",
     "check:fast": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
