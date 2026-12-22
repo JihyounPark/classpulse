@@ -1,4 +1,6 @@
 # ClassPulse · 2026-12-22
+
+**세션 공통 규칙** 시작할 때 git fetch origin main 후 최신 origin/main의 AGENTS.md, SESSION_START.md, HANDOFF.md, PROGRESS.md를 확인한다. 마감할 때 세션 작업 전체와 인계를 GitHub main에 통합하고 로컬 main과 원격 커밋이 일치하는지 확인한다.
 - 매 세션 SESSION_START.md를 먼저 읽고 종료 의사 표현 시 새 문구로 교체한다. 세부 절차는 AGENTS.md 참조.
 - 상시 필수 (다음 인계에도 유지) — AGENTS.md의 공개 서비스 법적 위험 점검에 따라 변경 전·공개 전 저작권, 이용허락, 출처 표기, 개인정보 보호와 기타 법적 위험을 확인하고 기록한다. 실사용 전 Supabase 인증·로그와 학생 정보의 처리 근거, 국외 이전, 고지·파기 및 학교 규정 확인 필요.
 - 이후 세션부터 AGENTS.md의 프로젝트 승인 기준 적용. 과거 개별 승인 기록은 반복 승인 요건이 아니다.

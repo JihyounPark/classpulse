@@ -1,4 +1,6 @@
 # ClassPulse — Codex 개발 인계 패키지
+
+**세션 공통 규칙** 시작할 때 git fetch origin main 후 최신 origin/main의 AGENTS.md, SESSION_START.md, HANDOFF.md, PROGRESS.md를 확인한다. 마감할 때 세션 작업 전체와 인계를 GitHub main에 통합하고 로컬 main과 원격 커밋이 일치하는지 확인한다.
 버전 1.2 · 2026-12-21 · 확정 요구사항 기반 설계 초안 (코드/실측 결과 아님)
 
 ## 목적
