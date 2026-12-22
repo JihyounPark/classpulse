@@ -37,3 +37,50 @@ test("password retry and instructor approval", async ({ page }) => {
   await submit.click();
   await expect(page.getByRole("alert")).toContainText("승인된 교수자");
 });
+
+test("student entry and vote never inherit an instructor token on the same origin", async ({ page }) => {
+  const room = "12345678-abcd-1234-abcd-123456789abc";
+  const teacherToken = "teacher-session-only-test";
+  const teacherStorage = "sb-classpulse-test-auth-token";
+  await page.addInitScript(({ teacherStorage, teacherToken }) => {
+    if (!localStorage.getItem(teacherStorage)) {
+      localStorage.setItem(teacherStorage, JSON.stringify({
+        access_token: teacherToken,
+        refresh_token: "teacher-test-refresh",
+        expires_at: 4102444800,
+        token_type: "bearer",
+        user: { id: "teacher-test-user" },
+      }));
+    }
+  }, { teacherStorage, teacherToken });
+  const calls: string[] = [];
+  const credentials: string[] = [];
+  await page.route("https://classpulse-test.supabase.co/**", route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    calls.push(path);
+    credentials.push(request.headers()["authorization"] ?? "");
+    if (path.endsWith("/join_room")) return route.fulfill({json: room});
+    if (path.endsWith("/room_ballot")) {
+      const selection = request.postDataJSON()?.selection;
+      return route.fulfill({json: {
+        remaining: 60, prompt: "Isolation fixture", options: ["alpha", "beta"],
+        changes: true, mine: typeof selection === "number" ? selection : null,
+        round: room,
+      }});
+    }
+    return route.fulfill({status: 403, json: {message: "Unexpected API"}});
+  });
+  await page.goto("./student.html");
+  await page.getByLabel(/참여코드|Participation code/).fill("ABCDE12345");
+  await page.getByRole("button", {name: /참여하기|Join/}).click();
+  await expect(page.getByText("Isolation fixture")).toBeVisible();
+  await page.getByRole("button", {name: /alpha/}).click();
+  await expect(page.getByRole("status")).toContainText(/1번 응답 완료|Option 1 submitted/);
+  expect(calls).toContain("/rest/v1/rpc/join_room");
+  expect(calls).toContain("/rest/v1/rpc/room_ballot");
+  expect(calls.every(path => path === "/rest/v1/rpc/join_room" || path === "/rest/v1/rpc/room_ballot")).toBe(true);
+  expect(credentials.every(value => value === "" || value === "Bearer sb_publishable_test_only")).toBe(true);
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "{}"), teacherStorage);
+  expect(saved.access_token).toBe(teacherToken);
+});

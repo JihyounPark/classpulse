@@ -5,7 +5,7 @@ import { ArrowLeft, Eye, ChartColumn } from "lucide-react";
 import { Invitation } from "./Invitation";
 import { RunOrder } from "./RunOrder";
 import { Button } from "../../components/ui/button";
-import type { Question } from "../teacher/questionStore";
+import { client, type Question } from "../teacher/questionStore";
 import { clock, usePoll, type Host } from "./usePoll";
 
 export function HostPoll({
@@ -33,6 +33,7 @@ export function HostPoll({
     send,
     refresh,
   } = usePoll<Host>(
+    client,
     { question: group?.id ?? q.id, action: "resume" },
     false,
     !!group,

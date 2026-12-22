@@ -1,10 +1,26 @@
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity } from "lucide-react";
-import { client } from "./features/teacher/questionStore";
+import { createClient } from "@supabase/supabase-js";
 import { Button } from "./components/ui/button";
 import { usePoll, clock, type Ballot } from "./features/poll/usePoll";
 import "./styles/main.css";
+
+// Student requests must never read or refresh an instructor session, including
+// when both entry points are hosted on the same origin.
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const client =
+  /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) &&
+  key?.startsWith("sb_publishable_")
+    ? createClient(url, key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
 
 function Vote({
   poll,
@@ -17,6 +33,7 @@ function Vote({
 }) {
   const t = (ko: string, eng: string) => (en ? eng : ko);
   const { state, busy, left, send, failed, refresh } = usePoll<Ballot>(
+    client,
     { poll, participant },
     true,
     location.hash.startsWith("#group/"),
