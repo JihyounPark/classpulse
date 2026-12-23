@@ -1,13 +1,15 @@
 import type { Host } from "./usePoll";
-import { words, type Display } from "./ResponseViews";
+import { Pie, words, type Display } from "./ResponseViews";
 
 export function GroupResults({
+  pie,
   polls,
   selected,
   choose,
   displays,
   en,
 }: {
+  pie: boolean;
   polls: Host[];
   selected?: string;
   choose: (p: Host) => void;
@@ -69,28 +71,32 @@ export function GroupResults({
                 </span>
               )}
               <strong className="break-words">{p.prompt}</strong>
-              {p.options.map((option, i) => {
-                const count = p.counts[i] ?? 0;
-                return (
-                  <span key={i} className="grid gap-1 text-sm">
-                    <span className="flex justify-between gap-2">
-                      <span className="break-words">{option}</span>
-                      <b>{count}</b>
+              {pie && p.options.length ? (
+                <Pie round={{ ...p, total }} en={en} />
+              ) : (
+                p.options.map((option, i) => {
+                  const count = p.counts[i] ?? 0;
+                  return (
+                    <span key={i} className="grid gap-1 text-sm">
+                      <span className="flex justify-between gap-2">
+                        <span className="break-words">{option}</span>
+                        <b>{count}</b>
+                      </span>
+                      <span className="h-2 rounded bg-blue-500/10">
+                        <span
+                          className="block h-full rounded bg-blue-500"
+                          style={{
+                            width:
+                              (p.participants
+                                ? (100 * count) / p.participants
+                                : 0) + "%",
+                          }}
+                        />
+                      </span>
                     </span>
-                    <span className="h-2 rounded bg-blue-500/10">
-                      <span
-                        className="block h-full rounded bg-blue-500"
-                        style={{
-                          width:
-                            (p.participants
-                              ? (100 * count) / p.participants
-                              : 0) + "%",
-                        }}
-                      />
-                    </span>
-                  </span>
-                );
-              })}
+                  );
+                })
+              )}
               {!p.options.length && (
                 <span className="break-words">
                   {Array.from(freq)

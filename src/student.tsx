@@ -174,11 +174,12 @@ function EnterCode({ en }: { en: boolean }) {
   const [busy, setBusy] = useState(false);
   const [failed, error] = useState(false);
   const code = value.toUpperCase().replace(/[ -]/g, "");
+  const valid = /^(?:[0-9]{6}|[A-F0-9]{10})$/.test(code);
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!client || busy) return;
+        if (!client || busy || !valid) return;
         setBusy(true);
         try {
           const { data, error: err } = await client
@@ -197,10 +198,10 @@ function EnterCode({ en }: { en: boolean }) {
         {en ? "Participation code" : "참여코드"}
         <input
           autoComplete="off"
-          autoCapitalize="characters"
+          inputMode="numeric"
           maxLength={14}
           value={value}
-          placeholder="ABCDE 12345"
+          placeholder="123 456"
           onChange={(e) => {
             set(e.target.value);
             error(false);
@@ -217,7 +218,7 @@ function EnterCode({ en }: { en: boolean }) {
       <Button
         type="submit"
         className="w-full mt-3"
-        disabled={busy || !/^[A-F0-9]{10}$/.test(code)}
+        disabled={busy || !valid}
       >
         {en ? "Join" : "참여하기"}
       </Button>

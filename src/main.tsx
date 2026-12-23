@@ -252,6 +252,18 @@ function App() {
           </Button>
         </div>
       </header>
+      {status !== "ready" && (
+        <aside className="mx-auto flex flex-wrap items-center justify-center gap-x-2 px-3 text-sm">
+          {t("학생이신가요?", "Here to participate?")}
+          <a
+            href="./student.html"
+            className="accent inline-flex min-h-11 items-center gap-1 font-semibold underline underline-offset-4"
+          >
+            {t("학생 투표 화면으로 이동", "Go to student voting")}
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        </aside>
+      )}
       <main className={status === "ready" ? "workspace" : ""}>
         {authError && (
           <p role="alert">
@@ -263,13 +275,6 @@ function App() {
         ) : (
           <>
             <h1>{t("교수자 로그인", "Instructor sign-in")}</h1>
-            <a
-              href="./student.html"
-              className="accent mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500/10 px-3 py-2 font-semibold hover:underline focus-visible:ring-2"
-            >
-              {t("학생 투표 화면으로 이동", "Go to student voting")}
-              <ArrowRight size={18} aria-hidden="true" />
-            </a>
             {!client ? (
               <p role="status">
                 {t(

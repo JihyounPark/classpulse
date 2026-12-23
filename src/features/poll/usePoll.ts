@@ -16,6 +16,8 @@ export type Host = Poll & {
   review?: Host[];
   skipped?: boolean;
   simulated?: boolean;
+  title?: string;
+  copy?: import("../teacher/questionStore").Question;
   participants?: number;
   correct?: number | null;
   responses?: string[];
@@ -70,7 +72,7 @@ export function usePoll<T extends Poll>(
       if (!client) throw Error();
       const roomStudent = student && location.hash.startsWith("#room/");
       const rpc = !student
-        ? "manage_room"
+        ? "manage_quiz"
         : roomStudent
           ? "room_ballot"
           : grouped

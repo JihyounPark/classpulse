@@ -1,3 +1,4 @@
+import { RoomHistory } from "../poll/RoomHistory";
 import { Groups, type Group } from "./Groups";
 import { HostPoll } from "../poll/HostPoll";
 import { useState, useRef, useEffect } from "react";
@@ -99,6 +100,7 @@ export function Questions({
   const [busy, setBusy] = useState(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const courses = [...new Set(questions.map((q) => q.course))];
+  const [history, showHistory] = useState(false);
   const [selected, setSelected] = useState<Question | null>(null);
   const [editing, setEditing] = useState<Question | null>(null);
   const [kind, setKind] = useState<Kind>("choice");
@@ -206,6 +208,8 @@ export function Questions({
     open(q);
     setSaved(true);
   }
+  if (present && history)
+    return <RoomHistory en={en} back={() => showHistory(false)} />;
   if (present && selected)
     return (
       <HostPoll
@@ -229,6 +233,11 @@ export function Questions({
           <ArrowLeft />
           {t("메뉴", "Menu")}
         </Button>
+        {present && (
+          <Button variant="outline" onClick={() => showHistory(true)}>
+            {t("지난 투표 결과", "Past results")}
+          </Button>
+        )}
         <Button
           variant="outline"
           className="bg-[var(--panel)]"

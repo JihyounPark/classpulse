@@ -1,3 +1,4 @@
+import { useClassroom } from "./useClassroom";
 import { simulateRound, classSize } from "./simulation";
 import type { Display } from "./ResponseViews";
 import { Results } from "./Results";
@@ -26,6 +27,8 @@ export function HostPoll({
   menu: () => void;
 }) {
   const t = (ko: string, eng: string) => (en ? eng : ko);
+  const screen = useClassroom(en);
+  const [title, setTitle] = useState("");
   const roomKey = (id: string) => "classpulse:group-room:" + id;
   const [savedRoom] = useState(() =>
     group ? sessionStorage.getItem(roomKey(group.id)) : null,
@@ -83,7 +86,7 @@ export function HostPoll({
       return;
     window.scrollTo(0, 0);
   }
-  const [automatic, setAutomatic] = useState(false);
+  const [automatic, setAutomatic] = useState(!!group);
   const [items, update] = useState(() => {
     const byId = new Map(questions.map((item) => [item.id, item]));
     return (group?.question_ids ?? [q.id]).flatMap((id) => {
@@ -93,14 +96,14 @@ export function HostPoll({
   });
   const chosen = items
     .filter((item) => item.included)
-    .map((item) => item.question);
+    .map((item) => (!group && live?.copy ? live.copy : item.question));
   const first = chosen[0];
   const [previewId, setPreviewId] = useState<string>();
   const preview =
     items.find((item) => item.question.id === previewId)?.question ?? first;
   const missing = group && items.length !== group.question_ids.length;
   const [seconds, duration] = useState("60");
-  const [changes, allow] = useState(false);
+  const [changes, allow] = useState(true);
   const [view, setView] = useState<{ id?: string; stats: boolean }>({
     stats: false,
   });
@@ -134,6 +137,7 @@ export function HostPoll({
   }
   function stopSimulation() {
     sample.current = null;
+    screen.close();
     setSimulation(null);
     setView({ stats: false });
   }
@@ -184,14 +188,16 @@ export function HostPoll({
     return true;
   }
   function start() {
-    if (canStart)
-      void send({
-        action: "start",
-        seconds: n,
-        changes,
-        automatic,
-        selected: chosen.map((item) => item.id),
-      });
+    if (!canStart) return;
+    screen.open();
+    void send({
+      room_title: title.trim(),
+      action: "start",
+      seconds: n,
+      changes,
+      automatic,
+      selected: chosen.map((item) => item.id),
+    });
   }
   const other =
     p && (group ? p.group_id !== group.id : p.question !== q.id) && !resume;
@@ -269,10 +275,15 @@ export function HostPoll({
               : "grid gap-5 md:grid-cols-[minmax(270px,32%)_1fr] items-start"
           }
         >
-          <aside className="panel grid gap-4">
+          <aside
+            className={
+              review ? "panel grid gap-4" : "panel poll-settings grid gap-2"
+            }
+          >
             {!review && (
               <>
                 {progress}
+                {p && <strong>{p.title ?? title}</strong>}
                 {simulation && (
                   <div className="grid gap-2 rounded-xl bg-blue-500/10 p-3">
                     <strong className="accent">
@@ -294,6 +305,7 @@ export function HostPoll({
                 )}
                 {room?.room && room.code && (!p || active || hasNext) && (
                   <Invitation
+                    screen={screen}
                     key={room.room}
                     participants={room.participants}
                     room={room.room}
@@ -312,57 +324,55 @@ export function HostPoll({
                     )}
                   </p>
                 )}
-                {group && !p && (
-                  <p>
-                    {t(
-                      "그룹 전체에 같은 시간과 응답 방식을 적용합니다. 참여 링크는 한 번만 공유하세요.",
-                      "All questions use these settings. Share the link once.",
-                    )}
-                  </p>
-                )}
-                <h2>
-                  {p
-                    ? closed
-                      ? t("투표 마감", "Closed")
-                      : t("투표 진행 중", "Live poll")
-                    : t("투표 준비", "Poll setup")}
-                </h2>
-                <div className="text-center rounded-xl bg-blue-500/10 py-4">
-                  <span className="text-sm">
-                    {p ? t("남은 시간", "Time left") : t("타이머", "Timer")}
-                  </span>
-                  <div className="font-bold text-4xl tabular-nums">
-                    {clock(p ? left : valid ? n : 0)}
+                {p ? (
+                  <div className="flex items-center justify-between rounded-xl bg-blue-500/10 px-3 py-2">
+                    <strong>
+                      {closed
+                        ? t("투표 마감", "Closed")
+                        : t("남은 시간", "Time left")}
+                    </strong>
+                    <b className="text-2xl tabular-nums">{clock(left)}</b>
                   </div>
-                </div>
+                ) : (
+                  <label>
+                    {t("방 이름", "Room name")}
+                    <input
+                      maxLength={80}
+                      value={title}
+                      placeholder={
+                        room?.title ?? group?.name ?? q.prompt.slice(0, 40)
+                      }
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  </label>
+                )}
                 {!p ? (
                   <>
-                    <label>
-                      {t(
-                        "자동 마감 · 한 문제당 풀이 시간(초)",
-                        "Auto-close · seconds per question",
-                      )}
-                      <input
-                        type="number"
-                        min="1"
-                        max="86400"
-                        value={seconds}
-                        disabled={busy}
-                        onChange={(e) => duration(e.target.value)}
-                      />
-                    </label>
-                    <div className="flex gap-2">
-                      {[30, 60, 180].map((x) => (
-                        <Button
-                          key={x}
-                          variant={n === x ? "default" : "outline"}
-                          className="flex-1 px-1"
+                    <div className="flex items-end gap-2">
+                      <label className="min-w-0 flex-1">
+                        {t("문제당 시간(초)", "Seconds per question")}
+                        <input
+                          type="number"
+                          min="1"
+                          max="86400"
+                          value={seconds}
                           disabled={busy}
-                          onClick={() => duration(String(x))}
-                        >
-                          {x < 60 ? x + t("초", "s") : x / 60 + t("분", "m")}
-                        </Button>
-                      ))}
+                          onChange={(e) => duration(e.target.value)}
+                        />
+                      </label>
+                      <div className="flex gap-2">
+                        {[30, 60, 180].map((x) => (
+                          <Button
+                            key={x}
+                            variant={n === x ? "default" : "outline"}
+                            className="flex-1 px-2 text-sm"
+                            disabled={busy}
+                            onClick={() => duration(String(x))}
+                          >
+                            {x < 60 ? x + t("초", "s") : x / 60 + t("분", "m")}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                     {!valid && (
                       <p role="alert">
@@ -409,31 +419,33 @@ export function HostPoll({
                         </select>
                       </label>
                     )}
-                    {group && automatic && (
-                      <p className="text-sm">
-                        {t(
-                          "시간이 끝나면 다음 문제가 바로 시작됩니다. 직접 마감하면 수동 진행으로 전환됩니다.",
-                          "The next question starts at timeout. Closing early switches to manual.",
-                        )}
-                      </p>
-                    )}
                     <strong
-                      className="accent text-center text-xl"
+                      className="accent text-center text-sm"
                       role="status"
                     >
                       {t("QR 참여자", "Joined")} {room?.participants ?? "—"}
                       {t("명", "")}
                     </strong>
-                    <Button
-                      variant="outline"
-                      disabled={!canStart}
-                      onClick={() => simulate()}
-                    >
-                      {t("시뮬레이션 시작하기", "Start simulation")}
-                    </Button>
-                    <Button disabled={!canStart} onClick={start}>
-                      {t("시작하기", "Start")}
-                    </Button>
+                    <div className="grid grid-cols-[1.5fr_1fr] gap-2">
+                      <Button
+                        className="text-sm px-1"
+                        variant="outline"
+                        disabled={!canStart}
+                        onClick={() => {
+                          screen.open();
+                          simulate();
+                        }}
+                      >
+                        {t("시뮬레이션 시작하기", "Start simulation")}
+                      </Button>
+                      <Button
+                        className="px-2"
+                        disabled={!canStart}
+                        onClick={start}
+                      >
+                        {t("시작하기", "Start")}
+                      </Button>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -459,6 +471,7 @@ export function HostPoll({
             )}
             {p && (
               <Projection
+                screen={screen}
                 review={review}
                 displays={displays}
                 display={display}
@@ -474,7 +487,7 @@ export function HostPoll({
             )}
             {!review && (
               <>
-                {!closed && (
+                {active && (
                   <Button
                     disabled={!active || busy}
                     variant="outline"
@@ -557,23 +570,17 @@ export function HostPoll({
                       <Eye />
                       {t("미리보기", "Preview")}
                     </Button>
-                    <Button
-                      aria-pressed={stats}
-                      variant={stats ? "default" : "outline"}
-                      onClick={() => setView({ id: p?.id, stats: true })}
-                    >
-                      <ChartColumn />
-                      {t("실시간 통계", "Live statistics")}
-                    </Button>
+                    {p && (
+                      <Button
+                        aria-pressed={stats}
+                        variant={stats ? "default" : "outline"}
+                        onClick={() => setView({ id: p.id, stats: true })}
+                      >
+                        <ChartColumn />
+                        {t("실시간 통계", "Live statistics")}
+                      </Button>
+                    )}
                   </div>
-                  {stats && !p && (
-                    <p>
-                      {t(
-                        "투표를 시작하면 보기별 응답 수가 표시됩니다.",
-                        "Start the poll to see responses by option.",
-                      )}
-                    </p>
-                  )}
                   {stats && closed && <p>{t("최종 집계", "Final results")}</p>}
                   <h1 className="my-6 whitespace-pre-wrap">
                     {p?.prompt ?? preview?.prompt}
@@ -597,6 +604,11 @@ export function HostPoll({
                           {i + 1}
                         </strong>
                         <span>{o}</span>
+                        {(p ? p.correct : preview?.correct_index) === i && (
+                          <strong className="ml-auto accent">
+                            {t("정답 ✓", "Correct ✓")}
+                          </strong>
+                        )}
                       </div>
                     ))
                   )}

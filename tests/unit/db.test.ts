@@ -469,3 +469,59 @@ it("restores final free text after automatic advance without a host refresh", as
     await db.close();
   }
 }, 30000);
+
+it("archives independent named copies, six-digit codes and owner-only results", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated;set app.method='password';set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,options,correct_index) values(md5('q')::uuid,'course','original',array['a','b'],0)`);
+    const run = async (
+      action: string,
+      room?: string,
+      poll?: string,
+      title?: string,
+    ) =>
+      (
+        await db.query<{ v: { id: string; room: string; code: string } }>(
+          "select manage_quiz($1,md5('q')::uuid,false,$2,$3,60,true,false,null,$4) v",
+          [action, room ?? null, poll ?? null, title ?? null],
+        )
+      ).rows[0].v;
+    const { room, code } = await run("resume");
+    expect(code).toMatch(/^\d{6}$/);
+    await db.exec("update questions set prompt='edited',correct_index=1");
+    const live = await run("start", room, undefined, "Class A");
+    expect(live).toMatchObject({
+      prompt: "original",
+      correct: 0,
+      title: "Class A",
+    });
+    await expect(run("results", room)).rejects.toThrow();
+    await db.exec("set role anon");
+    expect((await db.query("select join_room($1) id", [code])).rows[0]).toEqual(
+      { id: room },
+    );
+    await db.query("select room_ballot($1,md5('student')::uuid,$2,1)", [
+      room,
+      live.id,
+    ]);
+    await expect(run("rooms")).rejects.toThrow(/permission denied/);
+    await db.exec("set role authenticated");
+    await run("close", room, live.id);
+    await run("finish", room, live.id);
+    const next = await run("resume");
+    expect(next.room).not.toBe(room);
+    expect(next.code).not.toBe(code);
+    expect(await run("rooms")).toMatchObject([{ name: "Class A", id: room }]);
+    expect(await run("results", room)).toMatchObject({
+      review: [{ prompt: "original", counts: { 1: 1 }, correct: 0 }],
+    });
+    await db.exec("select set_config('app.uid',md5('2'),false)");
+    expect(await run("rooms")).toEqual([]);
+    await expect(run("results", room)).rejects.toThrow();
+  } finally {
+    await db.close();
+  }
+}, 30000);
