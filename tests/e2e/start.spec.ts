@@ -8,6 +8,17 @@ test("no demo entry or link-based teacher access", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("Sign in")).toBeVisible();
   await expect(page.locator("html")).toHaveClass("dark");
+  await expect(page.getByRole("link", { name: "Go to student voting" })).toBeVisible();
+});
+
+test("students can leave instructor sign-in without credentials on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("./?source=test#/teacher");
+  const link = page.getByRole("link", { name: "학생 투표 화면으로 이동" });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.click();
+  await expect(page).toHaveURL(new URL("./student.html", page.url()).href);
+  await expect(page.getByLabel(/참여코드|Participation code/)).toBeVisible();
 });
 
 test("password retry and instructor approval", async ({ page }) => {

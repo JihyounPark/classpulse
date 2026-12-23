@@ -6,7 +6,7 @@ import {
 } from "./features/teacher/questionStore";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, Languages, Moon, Sun } from "lucide-react";
+import { Activity, ArrowRight, Languages, Moon, Sun } from "lucide-react";
 import { Button } from "./components/ui/button";
 import "./styles/main.css";
 function preference(key: string) {
@@ -263,6 +263,13 @@ function App() {
         ) : (
           <>
             <h1>{t("교수자 로그인", "Instructor sign-in")}</h1>
+            <a
+              href="./student.html"
+              className="accent mt-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-500/10 px-3 py-2 font-semibold hover:underline focus-visible:ring-2"
+            >
+              {t("학생 투표 화면으로 이동", "Go to student voting")}
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
             {!client ? (
               <p role="status">
                 {t(
