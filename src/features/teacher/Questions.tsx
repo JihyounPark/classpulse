@@ -11,7 +11,12 @@ import {
   Eye,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { register, updateQuestion, type Question } from "./questionStore";
+import {
+  register,
+  updateQuestion,
+  type Kind,
+  type Question,
+} from "./questionStore";
 
 function Category({
   label,
@@ -96,6 +101,14 @@ export function Questions({
   const courses = [...new Set(questions.map((q) => q.course))];
   const [selected, setSelected] = useState<Question | null>(null);
   const [editing, setEditing] = useState<Question | null>(null);
+  const [kind, setKind] = useState<Kind>("choice");
+  const scale = [
+    "전혀 그렇지 않다",
+    "그렇지 않다",
+    "보통이다",
+    "그렇다",
+    "매우 그렇다",
+  ];
   const [answer, setAnswer] = useState<number | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
   const [showContent, setShowContent] = useState(false);
@@ -137,14 +150,20 @@ export function Questions({
     setCourse(q?.course ?? "");
     setTopic(q?.topic ?? "");
     setPrompt(q?.prompt ?? "");
-    setOptions(q?.options ?? ["", ""]);
+    setKind(q?.kind ?? "choice");
+    setOptions(q && (!q.kind || q.kind === "choice") ? q.options : ["", ""]);
     setAnswer(q?.correct_index ?? null);
     setError(null);
     open(null);
   }
   async function save() {
     if (busy) return;
-    const choices = options.map((o) => o.trim());
+    const choices =
+      kind === "text"
+        ? []
+        : kind === "scale"
+          ? scale
+          : options.map((o) => o.trim());
     if (!course.trim() || !prompt.trim() || choices.some((o) => !o))
       return setError("blank");
     if (new Set(choices).size !== choices.length) return setError("duplicate");
@@ -153,7 +172,8 @@ export function Questions({
       topic: topic.trim(),
       prompt: prompt.trim(),
       options: choices,
-      correct_index: answer,
+      kind,
+      correct_index: kind === "choice" ? answer : null,
     };
     const body = JSON.stringify(values);
     if (attempt.current?.body !== body)
@@ -352,20 +372,26 @@ export function Questions({
           {selected ? (
             <>
               <div className="flex flex-wrap gap-2">
-                {[false, true].map((answerView) => (
-                  <Button
-                    key={String(answerView)}
-                    variant={reveal === answerView ? "default" : "outline"}
-                    className="min-w-27 px-2 text-sm"
-                    aria-pressed={reveal === answerView}
-                    onClick={() => setReveal(answerView)}
-                  >
-                    {reveal === answerView && <Eye aria-hidden="true" />}
-                    {answerView
-                      ? t("정답 보기", "Show answer")
-                      : t("문제 보기", "Question")}
-                  </Button>
-                ))}
+                {selected.kind === "text"
+                  ? t("주관식", "Free response")
+                  : selected.kind === "scale"
+                    ? t("5점 척도", "5-point scale")
+                    : [false, true].map((answerView) => (
+                        <Button
+                          key={String(answerView)}
+                          variant={
+                            reveal === answerView ? "default" : "outline"
+                          }
+                          className="min-w-27 px-2 text-sm"
+                          aria-pressed={reveal === answerView}
+                          onClick={() => setReveal(answerView)}
+                        >
+                          {reveal === answerView && <Eye aria-hidden="true" />}
+                          {answerView
+                            ? t("정답 보기", "Show answer")
+                            : t("문제 보기", "Question")}
+                        </Button>
+                      ))}
                 {!present && (
                   <Button variant="ghost" onClick={() => edit(selected)}>
                     {t("수정", "Edit")}
@@ -432,12 +458,36 @@ export function Questions({
                     ? t("문제 수정", "Edit question")
                     : t("문제 만들기", "Create a question")}
                 </h1>
-                <p className="text-sm">
-                  {t(
-                    "단일 선택 · 보기를 두 개 이상 입력하세요.",
-                    "Single choice · Enter at least two choices.",
-                  )}
-                </p>
+                <div
+                  role="group"
+                  aria-label={t("문제 유형", "Question type")}
+                  className="flex gap-2 flex-wrap my-4"
+                >
+                  {(["choice", "scale", "text"] as const).map((value, i) => (
+                    <Button
+                      key={value}
+                      variant={kind === value ? "default" : "outline"}
+                      aria-pressed={kind === value}
+                      onClick={() => setKind(value)}
+                    >
+                      {
+                        [
+                          t("객관식 · 단일 선택", "Single choice"),
+                          t("객관식 · 5점 척도", "5-point scale"),
+                          t("주관식", "Free response"),
+                        ][i]
+                      }
+                    </Button>
+                  ))}
+                </div>
+                {kind === "choice" && (
+                  <p className="text-sm">
+                    {t(
+                      "단일 선택 · 보기를 두 개 이상 입력하세요.",
+                      "Single choice · Enter at least two choices.",
+                    )}
+                  </p>
+                )}
                 <div className="grid sm:grid-cols-2 gap-4 my-6">
                   <Category
                     en={en}
@@ -471,76 +521,93 @@ export function Questions({
                     onChange={(e) => setPrompt(e.target.value)}
                   />
                 </label>
-                <fieldset className="mt-5">
-                  <legend className="font-semibold">
-                    {t("보기", "Choices")}
-                  </legend>
-                  {options.map((o, i) => (
-                    <div className="flex items-center gap-2" key={i}>
-                      <span className="accent font-semibold">{i + 1}</span>
-                      <input
-                        maxLength={2000}
-                        required
-                        aria-label={t("보기 ", "Choice ") + (i + 1)}
-                        value={o}
-                        placeholder={t("보기 입력", "Enter choice")}
-                        onChange={(e) =>
-                          setOptions(
-                            options.map((v, j) =>
-                              i === j ? e.target.value : v,
-                            ),
-                          )
-                        }
-                      />
-                      <label className="flex shrink-0 items-center gap-1 cursor-pointer text-sm">
+                {kind === "text" ? (
+                  <p className="my-4">
+                    {t(
+                      "자유롭게 답변 · 최대 500자 · 정답 없음",
+                      "Free response · 500 characters · Ungraded",
+                    )}
+                  </p>
+                ) : kind === "scale" ? (
+                  <ol className="my-4">
+                    {scale.map((s, i) => (
+                      <li key={s}>
+                        {i + 1} · {s}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <fieldset className="mt-5">
+                    <legend className="font-semibold">
+                      {t("보기", "Choices")}
+                    </legend>
+                    {options.map((o, i) => (
+                      <div className="flex items-center gap-2" key={i}>
+                        <span className="accent font-semibold">{i + 1}</span>
                         <input
-                          type="radio"
-                          name="answer"
-                          aria-label={t("정답 ", "Correct ") + (i + 1)}
-                          checked={answer === i}
-                          onChange={() => setAnswer(i)}
-                        />
-                        {t("정답", "Correct")}
-                      </label>
-                      {options.length > 2 && (
-                        <Button
-                          variant="ghost"
-                          aria-label={
-                            t("보기 삭제 ", "Remove choice ") + (i + 1)
+                          maxLength={2000}
+                          required
+                          aria-label={t("보기 ", "Choice ") + (i + 1)}
+                          value={o}
+                          placeholder={t("보기 입력", "Enter choice")}
+                          onChange={(e) =>
+                            setOptions(
+                              options.map((v, j) =>
+                                i === j ? e.target.value : v,
+                              ),
+                            )
                           }
-                          onClick={() => {
-                            setOptions(options.filter((_, j) => i !== j));
-                            setAnswer(
-                              answer === null || answer === i
-                                ? null
-                                : answer > i
-                                  ? answer - 1
-                                  : answer,
-                            );
-                          }}
-                        >
-                          <X />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                  <Button
-                    className="accent"
-                    variant="ghost"
-                    disabled={options.length >= 100}
-                    onClick={() => setOptions([...options, ""])}
-                  >
-                    <Plus />
-                    {t("보기 추가", "Add choice")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={answer === null}
-                    onClick={() => setAnswer(null)}
-                  >
-                    {t("정답 해제", "Clear answer")}
-                  </Button>
-                </fieldset>
+                        />
+                        <label className="flex shrink-0 items-center gap-1 cursor-pointer text-sm">
+                          <input
+                            type="radio"
+                            name="answer"
+                            aria-label={t("정답 ", "Correct ") + (i + 1)}
+                            checked={answer === i}
+                            onChange={() => setAnswer(i)}
+                          />
+                          {t("정답", "Correct")}
+                        </label>
+                        {options.length > 2 && (
+                          <Button
+                            variant="ghost"
+                            aria-label={
+                              t("보기 삭제 ", "Remove choice ") + (i + 1)
+                            }
+                            onClick={() => {
+                              setOptions(options.filter((_, j) => i !== j));
+                              setAnswer(
+                                answer === null || answer === i
+                                  ? null
+                                  : answer > i
+                                    ? answer - 1
+                                    : answer,
+                              );
+                            }}
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                    <Button
+                      className="accent"
+                      variant="ghost"
+                      disabled={options.length >= 100}
+                      onClick={() => setOptions([...options, ""])}
+                    >
+                      <Plus />
+                      {t("보기 추가", "Add choice")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      disabled={answer === null}
+                      onClick={() => setAnswer(null)}
+                    >
+                      {t("정답 해제", "Clear answer")}
+                    </Button>
+                  </fieldset>
+                )}
                 {error && (
                   <p role="alert">
                     {error === "save"

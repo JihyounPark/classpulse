@@ -16,7 +16,12 @@ export type Host = Poll & {
   simulated?: boolean;
   participants?: number;
   correct?: number | null;
-  history?: { participants: number; counts: Record<number, number> }[];
+  responses?: string[];
+  history?: {
+    responses?: string[];
+    participants: number;
+    counts: Record<number, number>;
+  }[];
   session?: string;
   automatic?: boolean;
   prepared?: boolean;

@@ -339,3 +339,67 @@ it("keeps rooms private until start, honors order, skips unchecked questions and
     await db.close();
   }
 }, 30000);
+
+it("limits free responses to the current round and gives only the owner access to text", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated;set app.method='password';set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,kind,options) values
+ (md5('text')::uuid,'demo','example','text','{}'),
+ (md5('scale')::uuid,'demo','example','scale',array['전혀 그렇지 않다','그렇지 않다','보통이다','그렇다','매우 그렇다'])`);
+    await expect(
+      db.exec("update questions set correct_index=1 where kind='scale'"),
+    ).rejects.toThrow(/check constraint/);
+    const host = async (action: string, room?: string, id?: string) =>
+      (
+        await db.query<{
+          v: {
+            id: string;
+            room: string;
+            responses: string[];
+            history: { responses: string[] }[];
+          };
+        }>("select manage_room($1,md5('text')::uuid,false,$2,$3,60) v", [
+          action,
+          room ?? null,
+          id ?? null,
+        ])
+      ).rows[0].v;
+    const { room } = await host("resume");
+    const { id } = await host("start", room);
+    await db.exec("set role anon");
+    const reply = (s: string, seen = id) =>
+      db.query("select room_ballot($1,md5('v')::uuid,$2,null,$3) v", [
+        room,
+        seen,
+        s,
+      ]);
+    await expect(reply("   ")).rejects.toThrow(/invalid response/);
+    await expect(reply("x".repeat(501))).rejects.toThrow(/invalid response/);
+    await expect(reply("wrong", room)).rejects.toThrow(/invalid response/);
+    await expect(
+      db.query("select room_ballot($1,md5('v')::uuid,$2,0)", [room, id]),
+    ).rejects.toThrow(/invalid choice/);
+    const result = await reply("  sample text!  ");
+    expect(result.rows[0]).toMatchObject({ v: { mine: 0 } });
+    expect(JSON.stringify(result.rows)).not.toContain("sample text");
+    await reply("duplicate");
+    await expect(db.query("select poll_responses($1)", [id])).rejects.toThrow(
+      /permission denied/,
+    );
+    await db.exec("set role authenticated");
+    expect((await host("close", room, id)).responses).toEqual([
+      "  sample text!  ",
+    ]);
+    await db.exec("set role anon");
+    await expect(reply("late")).rejects.toThrow(/invalid response/);
+    await db.exec("set role authenticated");
+    const retry = await host("retry", room, id);
+    expect(retry.responses).toEqual([]);
+    expect(retry.history[0].responses).toEqual(["  sample text!  "]);
+  } finally {
+    await db.close();
+  }
+}, 30000);

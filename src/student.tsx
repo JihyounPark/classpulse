@@ -93,16 +93,56 @@ function Vote({
               ? t("전송 중…", "Sending…")
               : failed
                 ? t("응답 확인 필요", "Check your response")
-                : state.mine == null
-                  ? t(
-                      "보기를 누르면 바로 전송됩니다.",
-                      "Tap an option to send immediately.",
-                    )
-                  : t(
-                      state.mine + 1 + "번 응답 완료",
-                      "Option " + (state.mine + 1) + " submitted",
-                    )}
+                : !state.options.length
+                  ? state.mine == null
+                    ? t(
+                        "개인정보를 입력하지 마세요. 답변이 화면에 공개될 수 있습니다.",
+                        "Avoid personal information. Responses may be projected.",
+                      )
+                    : t("답변 제출 완료", "Response submitted")
+                  : state.mine == null
+                    ? t(
+                        "보기를 누르면 바로 전송됩니다.",
+                        "Tap an option to send immediately.",
+                      )
+                    : t(
+                        state.mine + 1 + "번 응답 완료",
+                        "Option " + (state.mine + 1) + " submitted",
+                      )}
           </p>
+          {!state.options.length && (
+            <form
+              key={state.round}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const reply = String(
+                  new FormData(e.currentTarget).get("reply") ?? "",
+                );
+                if (reply.trim() && !locked && !busy && !failed && left > 0)
+                  void send({ reply, seen: state.round });
+              }}
+            >
+              <fieldset disabled={!!locked || busy || left === 0 || failed}>
+                <textarea
+                  name="reply"
+                  className="w-full mb-2"
+                  rows={5}
+                  required
+                  maxLength={500}
+                  aria-label={t("주관식 답변", "Response")}
+                  placeholder={t(
+                    "답변을 입력하세요 (최대 500자)",
+                    "Your answer (500 characters)",
+                  )}
+                />
+                <Button type="submit">
+                  {state.mine == null
+                    ? t("답변 제출", "Submit")
+                    : t("답변 변경", "Update")}
+                </Button>
+              </fieldset>
+            </form>
+          )}
           {state.options.map((o, i) => (
             <Button
               key={i}
