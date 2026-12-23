@@ -333,7 +333,14 @@ it("keeps rooms private until start, honors order, skips unchecked questions and
       ],
     });
     await host("close", "null", "'" + third.id + "'");
-    await host("finish", "null", "'" + third.id + "'");
+    const summary = await host("review", "null", "'" + third.id + "'");
+    expect(summary).toMatchObject({
+      review: [
+        { prompt: "3", counts: { 0: 1 } },
+        { prompt: "1", history: [{ counts: {} }, { counts: { 1: 1 } }] },
+      ],
+    });
+    expect(await host("resume", "null")).toEqual(summary);
     expect(await ballot()).toMatchObject({ waiting: false });
   } finally {
     await db.close();
@@ -399,6 +406,65 @@ it("limits free responses to the current round and gives only the owner access t
     const retry = await host("retry", room, id);
     expect(retry.responses).toEqual([]);
     expect(retry.history[0].responses).toEqual(["  sample text!  "]);
+  } finally {
+    await db.close();
+  }
+}, 30000);
+
+it("restores final free text after automatic advance without a host refresh", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    await db.exec(`set role authenticated;set app.method='password';set app.provider='email';
+ select set_config('app.uid',md5('1'),false);
+ insert into questions(id,course,prompt,kind,options) select md5(i::text)::uuid,'demo',i::text,'text','{}' from generate_series(1,2)i;
+ insert into question_groups(id,name,question_ids) values(md5('g')::uuid,'demo',array[md5('1')::uuid,md5('2')::uuid]);`);
+    const host = async (action: string, room?: string, poll?: string) =>
+      (
+        await db.query<{ v: { room: string; id: string } }>(
+          "select manage_room($1,md5('g')::uuid,true,$2,$3,10,false,true,array[md5('1')::uuid,md5('2')::uuid]) v",
+          [action, room ?? null, poll ?? null],
+        )
+      ).rows[0].v;
+    const { room } = await host("resume");
+    const first = await host("start", room);
+    await expect(host("review", room, first.id)).rejects.toThrow();
+    await db.exec("set role anon");
+    await db.query(
+      "select room_ballot($1,md5('v')::uuid,$2,null,'last answer')",
+      [room, first.id],
+    );
+    await db.exec(
+      "reset role; update live_polls set deadline=clock_timestamp();set role anon",
+    );
+    await db.query("select room_ballot($1,md5('v')::uuid)", [room]);
+    await db.exec("set role authenticated");
+    const last = await host("resume", room);
+    await host("close", room, last.id);
+    expect(await host("resume", room)).toMatchObject({
+      id: last.id,
+      remaining: 0,
+    });
+    const summary = await host("review", room, last.id);
+    expect(summary).toMatchObject({
+      review: [
+        { responses: ["last answer"], counts: { 0: 1 } },
+        { responses: [] },
+      ],
+    });
+    expect(await host("resume", room)).toEqual(summary);
+    await db.exec("set role anon");
+    await expect(host("resume", room)).rejects.toThrow(/permission denied/);
+    await db.exec(
+      "set role authenticated;select set_config('app.uid',md5('2'),false)",
+    );
+    await expect(host("resume", room)).rejects.toThrow();
+    await expect(db.query("select group_review(null)")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      db.query("select manage_room_live('resume',null,true)"),
+    ).rejects.toThrow(/permission denied/);
   } finally {
     await db.close();
   }

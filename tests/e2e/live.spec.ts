@@ -171,6 +171,23 @@ test("instructor and independent student browsers share live SQL totals", async 
     const opening = page.waitForEvent("popup");
     await page.getByText("통계 보여주기").click();
     const screenWindow = await opening;
+    const iconURL = new URL("/classpulse/classpulse.png", page.url()).href;
+    for (const tab of [page, student, screenWindow]) {
+      await expect(tab.locator("link[rel=icon]")).toHaveJSProperty(
+        "href",
+        iconURL,
+      );
+    }
+    // Decode the shared asset once in the main document, independent of popup visibility.
+    const dimensions = await page.evaluate(async (url) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw new Error("Icon HTTP " + response.status);
+      const image = await createImageBitmap(await response.blob());
+      const size = [image.width, image.height];
+      image.close();
+      return size;
+    }, iconURL);
+    expect(dimensions).toEqual([64, 64]);
     await expect(screenWindow.getByText("100%", { exact: true })).toBeVisible();
     await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
     await page.getByText("정답 공개").click();
@@ -200,6 +217,9 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(student.getByText(/기다려/)).toBeVisible({ timeout: 8000 });
     await page.getByText("다음 문제 시작").click();
     await expect(page.getByText("Review · 2 / 2")).toBeVisible();
+    await page.reload();
+    await page.getByText("문제 내기로 가기").click();
+    await page.getByText("Review").click();
     await expect(page.getByLabel("학생 참여 링크")).toHaveValue(groupLink);
     await expect(page.getByText("0명 응답")).toBeVisible();
     await student.getByText("delta").click();
@@ -210,6 +230,19 @@ test("instructor and independent student browsers share live SQL totals", async 
       timeout: 8000,
     });
     await page.getByText(/그룹 완료/).click();
+    await expect(
+      page.getByRole("heading", { name: /그룹 결과/ }),
+    ).toBeVisible();
+    await page.reload();
+    await page.getByText("문제 내기로 가기").click();
+    await page.getByText("Review").click();
+    const classroom = page.waitForEvent("popup");
+    await page.getByRole("button", { name: /Q1 · 1명 응답/ }).click();
+    const results = await classroom;
+    await expect(results.locator("h1")).toHaveText("fixture");
+    await page.getByRole("button", { name: /Q2 · 1명 응답/ }).click();
+    await expect(results.locator("h1")).toHaveText("second fixture");
+    await page.getByText("문제 목록", { exact: true }).click();
     await page.getByText("Review").click();
     await expect(page.getByText("Review · 1 / 2")).toBeVisible();
     const secondBox = page.getByRole("checkbox", { name: /second fixture/ });
@@ -247,9 +280,13 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(page.getByText("Review · 2 / 2")).toBeVisible();
     await page.getByText("마감하기").click();
     await page.getByText(/그룹 완료/).click();
+    await expect(
+      page.getByRole("heading", { name: /그룹 결과/ }),
+    ).toBeVisible();
     await expect(student.getByText(/마감되었거나/)).toBeVisible({
       timeout: 8000,
     });
+    await page.getByText("문제 목록", { exact: true }).click();
     await page.getByText("문제 3", { exact: true }).click();
     await student.goto(await page.getByLabel("학생 참여 링크").inputValue());
     await page.getByRole("button", { name: "시작하기", exact: true }).click();

@@ -26,6 +26,10 @@ export function HostPoll({
   menu: () => void;
 }) {
   const t = (ko: string, eng: string) => (en ? eng : ko);
+  const roomKey = (id: string) => "classpulse:group-room:" + id;
+  const [savedRoom] = useState(() =>
+    group ? sessionStorage.getItem(roomKey(group.id)) : null,
+  );
   const [simulation, setSimulation] = useState<Host | null>(null);
   const sample = useRef<ReturnType<typeof simulateRound> | null>(null);
   const {
@@ -38,7 +42,7 @@ export function HostPoll({
     refresh,
   } = usePoll<Host>(
     client,
-    { question: group?.id ?? q.id, action: "resume" },
+    { question: group?.id ?? q.id, action: "resume", room: savedRoom },
     false,
     !!group,
     !!simulation,
@@ -52,6 +56,33 @@ export function HostPoll({
     raw: false,
     hidden: [],
   };
+  const snapshots = useRef(new Map<number, Host>());
+  const [simulationReview, setSimulationReview] = useState<Host[]>();
+  const review = simulation ? simulationReview : live?.review;
+  useEffect(() => {
+    if (p?.simulated && p.position) snapshots.current.set(p.position, p);
+    if (p?.session && p.group_id && !p.simulated)
+      sessionStorage.setItem(roomKey(p.group_id), p.session);
+  }, [p]);
+  async function complete(last: Host) {
+    if (simulation) {
+      snapshots.current.set(last.position!, last);
+      setSimulationReview(
+        [...snapshots.current.values()].sort(
+          (a, b) => a.position! - b.position!,
+        ),
+      );
+    } else if (
+      !(await sendLive({
+        action: "review",
+        question: last.group_id,
+        grouped: true,
+        poll: last.id,
+      }))
+    )
+      return;
+    window.scrollTo(0, 0);
+  }
   const [automatic, setAutomatic] = useState(false);
   const [items, update] = useState(() => {
     const byId = new Map(questions.map((item) => [item.id, item]));
@@ -97,6 +128,7 @@ export function HostPoll({
       index,
       previous,
     );
+    if (!index && !previous) snapshots.current.clear();
     sample.current = read;
     setSimulation(read(performance.now()));
   }
@@ -116,14 +148,20 @@ export function HostPoll({
         current.automatic &&
         current.position !== undefined &&
         current.position < chosen.length
-      )
+      ) {
+        snapshots.current.set(current.position, current);
         simulate(current.position);
-      else setSimulation(current);
+      } else setSimulation(current);
     }, 100);
     return () => window.clearInterval(timer);
   }, [running, simulation?.id]);
   async function send(body: Record<string, unknown>) {
-    if (!simulation) return sendLive(body);
+    if (!simulation) {
+      const ok = await sendLive(body);
+      if (ok && body.action === "finish" && p?.group_id)
+        sessionStorage.removeItem(roomKey(p.group_id));
+      return ok;
+    }
     const index = (simulation.position ?? 1) - 1;
     switch (body.action) {
       case "close": {
@@ -159,9 +197,19 @@ export function HostPoll({
     p && (group ? p.group_id !== group.id : p.question !== q.id) && !resume;
   const hasNext = !!p?.session && (p.position ?? 0) < (p.size ?? 0);
   async function leave(destination: () => void) {
-    if (!simulation && p && closed && !hasNext && !p.finished && !p.blocked) {
+    if (
+      !review &&
+      !simulation &&
+      p &&
+      closed &&
+      !hasNext &&
+      !p.finished &&
+      !p.blocked
+    ) {
       if (!(await send({ action: "finish", poll: p.id }))) return;
     }
+    if (!simulation && p?.group_id && (review || (closed && !hasNext)))
+      sessionStorage.removeItem(roomKey(p.group_id));
     destination();
   }
   const progress = group && (
@@ -192,7 +240,7 @@ export function HostPoll({
           </Button>
         </div>
       )}
-      {p?.blocked || p?.finished ? (
+      {!review && (p?.blocked || p?.finished) ? (
         <section className="panel">
           <h1>
             {p.blocked
@@ -206,7 +254,7 @@ export function HostPoll({
             {t("목록으로", "Back to list")}
           </Button>
         </section>
-      ) : other ? (
+      ) : other && !review ? (
         <section className="panel">
           <h1>{t("다른 문제가 진행 중입니다.", "Another poll is running.")}</h1>
           <Button className="mt-4" onClick={() => confirmResume(true)}>
@@ -214,185 +262,205 @@ export function HostPoll({
           </Button>
         </section>
       ) : (
-        <div className="grid gap-5 md:grid-cols-[minmax(270px,32%)_1fr] items-start">
+        <div
+          className={
+            review
+              ? ""
+              : "grid gap-5 md:grid-cols-[minmax(270px,32%)_1fr] items-start"
+          }
+        >
           <aside className="panel grid gap-4">
-            {progress}
-            {simulation && (
-              <div className="grid gap-2 rounded-xl bg-blue-500/10 p-3">
-                <strong className="accent">
-                  {t(
-                    "시뮬레이션 · 가상 학생 " + classSize + "명",
-                    "Simulation · " + classSize + " virtual students",
-                  )}
-                </strong>
-                <span className="text-sm">
-                  {t(
-                    "실제 투표에는 저장되지 않습니다.",
-                    "No live votes are recorded.",
-                  )}
-                </span>
-                <Button variant="outline" onClick={stopSimulation}>
-                  {t("시뮬레이션 종료", "End simulation")}
-                </Button>
-              </div>
-            )}
-            {room?.room && room.code && (!p || active || hasNext) && (
-              <Invitation
-                key={room.room}
-                participants={room.participants}
-                room={room.room}
-                code={room.code}
-                en={en}
-                start={p ? undefined : start}
-                canStart={canStart}
-                failed={failed}
-              />
-            )}
-            {missing && !p && (
-              <p role="alert">
-                {t(
-                  "목록이 변경되었습니다. 메뉴에서 다시 열어 주세요.",
-                  "Questions changed. Reopen from the menu.",
-                )}
-              </p>
-            )}
-            {group && !p && (
-              <p>
-                {t(
-                  "그룹 전체에 같은 시간과 응답 방식을 적용합니다. 참여 링크는 한 번만 공유하세요.",
-                  "All questions use these settings. Share the link once.",
-                )}
-              </p>
-            )}
-            <h2>
-              {p
-                ? closed
-                  ? t("투표 마감", "Closed")
-                  : t("투표 진행 중", "Live poll")
-                : t("투표 준비", "Poll setup")}
-            </h2>
-            <div className="text-center rounded-xl bg-blue-500/10 py-4">
-              <span className="text-sm">
-                {p ? t("남은 시간", "Time left") : t("타이머", "Timer")}
-              </span>
-              <div className="font-bold text-4xl tabular-nums">
-                {clock(p ? left : valid ? n : 0)}
-              </div>
-            </div>
-            {!p ? (
+            {!review && (
               <>
-                <label>
-                  {t(
-                    "자동 마감 · 한 문제당 풀이 시간(초)",
-                    "Auto-close · seconds per question",
-                  )}
-                  <input
-                    type="number"
-                    min="1"
-                    max="86400"
-                    value={seconds}
-                    disabled={busy}
-                    onChange={(e) => duration(e.target.value)}
-                  />
-                </label>
-                <div className="flex gap-2">
-                  {[30, 60, 180].map((x) => (
-                    <Button
-                      key={x}
-                      variant={n === x ? "default" : "outline"}
-                      className="flex-1 px-1"
-                      disabled={busy}
-                      onClick={() => duration(String(x))}
-                    >
-                      {x < 60 ? x + t("초", "s") : x / 60 + t("분", "m")}
+                {progress}
+                {simulation && (
+                  <div className="grid gap-2 rounded-xl bg-blue-500/10 p-3">
+                    <strong className="accent">
+                      {t(
+                        "시뮬레이션 · 가상 학생 " + classSize + "명",
+                        "Simulation · " + classSize + " virtual students",
+                      )}
+                    </strong>
+                    <span className="text-sm">
+                      {t(
+                        "실제 투표에는 저장되지 않습니다.",
+                        "No live votes are recorded.",
+                      )}
+                    </span>
+                    <Button variant="outline" onClick={stopSimulation}>
+                      {t("시뮬레이션 종료", "End simulation")}
                     </Button>
-                  ))}
-                </div>
-                {!valid && (
+                  </div>
+                )}
+                {room?.room && room.code && (!p || active || hasNext) && (
+                  <Invitation
+                    key={room.room}
+                    participants={room.participants}
+                    room={room.room}
+                    code={room.code}
+                    en={en}
+                    start={p ? undefined : start}
+                    canStart={canStart}
+                    failed={failed}
+                  />
+                )}
+                {missing && !p && (
                   <p role="alert">
                     {t(
-                      "1~86400초 사이의 정수를 입력하세요.",
-                      "Enter 1–86400 seconds.",
+                      "목록이 변경되었습니다. 메뉴에서 다시 열어 주세요.",
+                      "Questions changed. Reopen from the menu.",
                     )}
                   </p>
                 )}
-                <label>
-                  {t("응답 방식", "Response mode")}
-                  <select
-                    disabled={busy}
-                    value={changes ? "edit" : "once"}
-                    onChange={(e) => allow(e.target.value === "edit")}
-                  >
-                    <option value="once">
-                      {t("한 번만 응답", "One response")}
-                    </option>
-                    <option value="edit">
-                      {t("마감 전까지 변경 가능", "Allow changes until close")}
-                    </option>
-                  </select>
-                </label>
-                {group && (
-                  <label>
-                    {t("문제 넘기기", "Advance questions")}
-                    <select
-                      disabled={busy}
-                      value={automatic ? "auto" : "manual"}
-                      onChange={(e) => setAutomatic(e.target.value === "auto")}
-                    >
-                      <option value="manual">
-                        {t("수동으로 넘기기", "Manual")}
-                      </option>
-                      <option value="auto">
-                        {t("자동으로 넘기기", "Automatic")}
-                      </option>
-                    </select>
-                  </label>
-                )}
-                {group && automatic && (
-                  <p className="text-sm">
+                {group && !p && (
+                  <p>
                     {t(
-                      "시간이 끝나면 다음 문제가 바로 시작됩니다. 직접 마감하면 수동 진행으로 전환됩니다.",
-                      "The next question starts at timeout. Closing early switches to manual.",
+                      "그룹 전체에 같은 시간과 응답 방식을 적용합니다. 참여 링크는 한 번만 공유하세요.",
+                      "All questions use these settings. Share the link once.",
                     )}
                   </p>
                 )}
-                <strong className="accent text-center text-xl" role="status">
-                  {t("QR 참여자", "Joined")} {room?.participants ?? "—"}
-                  {t("명", "")}
-                </strong>
-                <Button
-                  variant="outline"
-                  disabled={!canStart}
-                  onClick={() => simulate()}
-                >
-                  {t("시뮬레이션 시작하기", "Start simulation")}
-                </Button>
-                <Button disabled={!canStart} onClick={start}>
-                  {t("시작하기", "Start")}
-                </Button>
-              </>
-            ) : (
-              <>
-                <strong>
-                  {total}
-                  {t("명 응답", " responses")}
-                </strong>
-                <span>
-                  {p.changes
-                    ? t("마감 전까지 변경 가능", "Changes allowed")
-                    : t("한 번만 응답", "One response")}
-                </span>
-                {p.session && (
-                  <strong>
-                    {p.automatic
-                      ? t("자동 넘기기", "Automatic")
-                      : t("수동 넘기기", "Manual")}
-                  </strong>
+                <h2>
+                  {p
+                    ? closed
+                      ? t("투표 마감", "Closed")
+                      : t("투표 진행 중", "Live poll")
+                    : t("투표 준비", "Poll setup")}
+                </h2>
+                <div className="text-center rounded-xl bg-blue-500/10 py-4">
+                  <span className="text-sm">
+                    {p ? t("남은 시간", "Time left") : t("타이머", "Timer")}
+                  </span>
+                  <div className="font-bold text-4xl tabular-nums">
+                    {clock(p ? left : valid ? n : 0)}
+                  </div>
+                </div>
+                {!p ? (
+                  <>
+                    <label>
+                      {t(
+                        "자동 마감 · 한 문제당 풀이 시간(초)",
+                        "Auto-close · seconds per question",
+                      )}
+                      <input
+                        type="number"
+                        min="1"
+                        max="86400"
+                        value={seconds}
+                        disabled={busy}
+                        onChange={(e) => duration(e.target.value)}
+                      />
+                    </label>
+                    <div className="flex gap-2">
+                      {[30, 60, 180].map((x) => (
+                        <Button
+                          key={x}
+                          variant={n === x ? "default" : "outline"}
+                          className="flex-1 px-1"
+                          disabled={busy}
+                          onClick={() => duration(String(x))}
+                        >
+                          {x < 60 ? x + t("초", "s") : x / 60 + t("분", "m")}
+                        </Button>
+                      ))}
+                    </div>
+                    {!valid && (
+                      <p role="alert">
+                        {t(
+                          "1~86400초 사이의 정수를 입력하세요.",
+                          "Enter 1–86400 seconds.",
+                        )}
+                      </p>
+                    )}
+                    <label>
+                      {t("응답 방식", "Response mode")}
+                      <select
+                        disabled={busy}
+                        value={changes ? "edit" : "once"}
+                        onChange={(e) => allow(e.target.value === "edit")}
+                      >
+                        <option value="once">
+                          {t("한 번만 응답", "One response")}
+                        </option>
+                        <option value="edit">
+                          {t(
+                            "마감 전까지 변경 가능",
+                            "Allow changes until close",
+                          )}
+                        </option>
+                      </select>
+                    </label>
+                    {group && (
+                      <label>
+                        {t("문제 넘기기", "Advance questions")}
+                        <select
+                          disabled={busy}
+                          value={automatic ? "auto" : "manual"}
+                          onChange={(e) =>
+                            setAutomatic(e.target.value === "auto")
+                          }
+                        >
+                          <option value="manual">
+                            {t("수동으로 넘기기", "Manual")}
+                          </option>
+                          <option value="auto">
+                            {t("자동으로 넘기기", "Automatic")}
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                    {group && automatic && (
+                      <p className="text-sm">
+                        {t(
+                          "시간이 끝나면 다음 문제가 바로 시작됩니다. 직접 마감하면 수동 진행으로 전환됩니다.",
+                          "The next question starts at timeout. Closing early switches to manual.",
+                        )}
+                      </p>
+                    )}
+                    <strong
+                      className="accent text-center text-xl"
+                      role="status"
+                    >
+                      {t("QR 참여자", "Joined")} {room?.participants ?? "—"}
+                      {t("명", "")}
+                    </strong>
+                    <Button
+                      variant="outline"
+                      disabled={!canStart}
+                      onClick={() => simulate()}
+                    >
+                      {t("시뮬레이션 시작하기", "Start simulation")}
+                    </Button>
+                    <Button disabled={!canStart} onClick={start}>
+                      {t("시작하기", "Start")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      {total}
+                      {t("명 응답", " responses")}
+                    </strong>
+                    <span>
+                      {p.changes
+                        ? t("마감 전까지 변경 가능", "Changes allowed")
+                        : t("한 번만 응답", "One response")}
+                    </span>
+                    {p.session && (
+                      <strong>
+                        {p.automatic
+                          ? t("자동 넘기기", "Automatic")
+                          : t("수동 넘기기", "Manual")}
+                      </strong>
+                    )}
+                  </>
                 )}
               </>
             )}
             {p && (
               <Projection
+                review={review}
+                displays={displays}
                 display={display}
                 poll={p}
                 left={left}
@@ -404,129 +472,138 @@ export function HostPoll({
                 }}
               />
             )}
-            {!closed && (
-              <Button
-                disabled={!active || busy}
-                variant="outline"
-                onClick={() => send({ action: "close", poll: p?.id })}
-              >
-                {t("마감하기", "Close poll")}
-              </Button>
-            )}
-            {closed && hasNext ? (
+            {!review && (
               <>
-                <Button
-                  disabled={busy}
-                  onClick={() => send({ action: "next", poll: p.id })}
-                >
-                  {t("다음 문제 시작", "Start next question")}
-                </Button>
-                {!simulation && (
-                  <p>
-                    {t(
-                      "학생들은 같은 링크에서 대기합니다. 30분 내에 다음 문제를 시작하세요.",
-                      "Students stay on the same link. Start the next question within 30 minutes.",
-                    )}
-                  </p>
+                {!closed && (
+                  <Button
+                    disabled={!active || busy}
+                    variant="outline"
+                    onClick={() => send({ action: "close", poll: p?.id })}
+                  >
+                    {t("마감하기", "Close poll")}
+                  </Button>
                 )}
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => send({ action: "finish", poll: p.id })}
-                >
-                  {t("그룹 종료", "End group")}
-                </Button>
+                {closed && hasNext ? (
+                  <>
+                    <Button
+                      disabled={busy}
+                      onClick={() => send({ action: "next", poll: p.id })}
+                    >
+                      {t("다음 문제 시작", "Start next question")}
+                    </Button>
+                    {!simulation && (
+                      <p>
+                        {t(
+                          "학생들은 같은 링크에서 대기합니다. 30분 내에 다음 문제를 시작하세요.",
+                          "Students stay on the same link. Start the next question within 30 minutes.",
+                        )}
+                      </p>
+                    )}
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => send({ action: "finish", poll: p.id })}
+                    >
+                      {t("그룹 종료", "End group")}
+                    </Button>
+                  </>
+                ) : (
+                  closed && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => (p.session ? complete(p) : leave(back))}
+                    >
+                      {p.session
+                        ? t("그룹 완료 · 결과 보기", "Group complete · Results")
+                        : t("목록으로", "Back to list")}
+                    </Button>
+                  )
+                )}
               </>
-            ) : (
-              closed && (
-                <Button onClick={() => leave(back)}>
-                  {group
-                    ? t("그룹 완료 · 목록으로", "Group complete · Back")
-                    : t("목록으로", "Back to list")}
-                </Button>
-              )
             )}
           </aside>
-          <section ref={panel} className="panel scroll-mt-3">
-            {group && !p && (
-              <fieldset disabled={busy} className="min-w-0">
-                <RunOrder
-                  activeId={preview?.id}
-                  preview={(id) => {
-                    setPreviewId(id);
-                    setView({ stats: false });
-                  }}
-                  items={items}
-                  update={update}
-                  en={en}
-                />
-              </fieldset>
-            )}
-            {!first && !p ? (
-              <p role="alert">
-                {t(
-                  "문제를 한 개 이상 선택하세요.",
-                  "Select at least one question.",
-                )}
-              </p>
-            ) : null}
-            {(preview || p) && (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    aria-pressed={!stats}
-                    variant={stats ? "outline" : "default"}
-                    onClick={() => setView({ id: p?.id, stats: false })}
-                  >
-                    <Eye />
-                    {t("미리보기", "Preview")}
-                  </Button>
-                  <Button
-                    aria-pressed={stats}
-                    variant={stats ? "default" : "outline"}
-                    onClick={() => setView({ id: p?.id, stats: true })}
-                  >
-                    <ChartColumn />
-                    {t("실시간 통계", "Live statistics")}
-                  </Button>
-                </div>
-                {stats && !p && (
-                  <p>
-                    {t(
-                      "투표를 시작하면 보기별 응답 수가 표시됩니다.",
-                      "Start the poll to see responses by option.",
-                    )}
-                  </p>
-                )}
-                {stats && closed && <p>{t("최종 집계", "Final results")}</p>}
-                <h1 className="my-6 whitespace-pre-wrap">
-                  {p?.prompt ?? preview?.prompt}
-                </h1>
-                {stats && p ? (
-                  <Results
-                    display={display}
-                    change={(d) =>
-                      setDisplays({ ...displays, [p.question]: d })
-                    }
-                    poll={p}
+          {!review && (
+            <section ref={panel} className="panel scroll-mt-3">
+              {group && !p && (
+                <fieldset disabled={busy} className="min-w-0">
+                  <RunOrder
+                    activeId={preview?.id}
+                    preview={(id) => {
+                      setPreviewId(id);
+                      setView({ stats: false });
+                    }}
+                    items={items}
+                    update={update}
                     en={en}
                   />
-                ) : (
-                  (p?.options ?? preview?.options ?? []).map((o, i) => (
-                    <div
-                      key={i}
-                      className="mb-3 rounded-xl border border-[var(--line)] p-4 flex items-center gap-3"
+                </fieldset>
+              )}
+              {!first && !p ? (
+                <p role="alert">
+                  {t(
+                    "문제를 한 개 이상 선택하세요.",
+                    "Select at least one question.",
+                  )}
+                </p>
+              ) : null}
+              {(preview || p) && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      aria-pressed={!stats}
+                      variant={stats ? "outline" : "default"}
+                      onClick={() => setView({ id: p?.id, stats: false })}
                     >
-                      <strong className="accent bg-blue-500/10 shrink-0 rounded-full size-8 grid place-items-center">
-                        {i + 1}
-                      </strong>
-                      <span>{o}</span>
-                    </div>
-                  ))
-                )}
-              </>
-            )}
-          </section>
+                      <Eye />
+                      {t("미리보기", "Preview")}
+                    </Button>
+                    <Button
+                      aria-pressed={stats}
+                      variant={stats ? "default" : "outline"}
+                      onClick={() => setView({ id: p?.id, stats: true })}
+                    >
+                      <ChartColumn />
+                      {t("실시간 통계", "Live statistics")}
+                    </Button>
+                  </div>
+                  {stats && !p && (
+                    <p>
+                      {t(
+                        "투표를 시작하면 보기별 응답 수가 표시됩니다.",
+                        "Start the poll to see responses by option.",
+                      )}
+                    </p>
+                  )}
+                  {stats && closed && <p>{t("최종 집계", "Final results")}</p>}
+                  <h1 className="my-6 whitespace-pre-wrap">
+                    {p?.prompt ?? preview?.prompt}
+                  </h1>
+                  {stats && p ? (
+                    <Results
+                      display={display}
+                      change={(d) =>
+                        setDisplays({ ...displays, [p.question]: d })
+                      }
+                      poll={p}
+                      en={en}
+                    />
+                  ) : (
+                    (p?.options ?? preview?.options ?? []).map((o, i) => (
+                      <div
+                        key={i}
+                        className="mb-3 rounded-xl border border-[var(--line)] p-4 flex items-center gap-3"
+                      >
+                        <strong className="accent bg-blue-500/10 shrink-0 rounded-full size-8 grid place-items-center">
+                          {i + 1}
+                        </strong>
+                        <span>{o}</span>
+                      </div>
+                    ))
+                  )}
+                </>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>
