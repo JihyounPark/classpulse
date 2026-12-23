@@ -142,6 +142,10 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(
       page.getByRole("status").filter({ hasText: "QR 참여자 2명" }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "입장 마감", exact: true }).click();
+    await expect(page.getByText("입장 마감됨")).toBeVisible();
+    await student.reload();
+    await expect(student.getByText(/입장 완료/)).toBeVisible();
     await expect(page.getByLabel("응답 방식")).toHaveValue("edit");
     await page.getByLabel("방 이름").fill("Morning class");
     await expect(page.getByText("정답 ✓")).toBeVisible();
@@ -302,6 +306,15 @@ test("instructor and independent student browsers share live SQL totals", async 
       "background-color",
       "rgb(34, 79, 158)",
     );
+    await projector
+      .getByRole("button", { name: "입장 마감", exact: true })
+      .click();
+    await expect(
+      projector.getByText("신규 입장이 마감되었습니다."),
+    ).toBeVisible();
+    await expect(projector.locator("svg[width='512']")).toHaveCount(0);
+    await second.goto(autoLink);
+    await expect(second.getByText("신규 입장이 마감되었습니다.")).toBeVisible();
     await projector.getByText("시작하기").click();
     await expect(projector.getByRole("dialog")).not.toBeVisible();
     await expect(projector.locator("h1")).toHaveText("second fixture");

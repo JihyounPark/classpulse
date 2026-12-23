@@ -53,7 +53,9 @@ function Vote({
           </Button>
         </div>
       )}
-      {state?.waiting ? (
+      {state?.entry_closed ? (
+        <h1>{t("신규 입장이 마감되었습니다.", "Entry is closed.")}</h1>
+      ) : state?.waiting ? (
         <h1>
           {state.lobby
             ? t(
@@ -211,15 +213,11 @@ function EnterCode({ en }: { en: boolean }) {
       {failed && (
         <p role="alert">
           {en
-            ? "Could not join. Check the code and connection."
-            : "입장하지 못했습니다. 코드와 연결을 확인해 주세요."}
+            ? "Could not join. Check your code and connection. Entry may be closed."
+            : "입장하지 못했습니다. 코드와 연결을 확인해 주세요. 입장이 마감됐을 수도 있습니다."}
         </p>
       )}
-      <Button
-        type="submit"
-        className="w-full mt-3"
-        disabled={busy || !valid}
-      >
+      <Button type="submit" className="w-full mt-3" disabled={busy || !valid}>
         {en ? "Join" : "참여하기"}
       </Button>
     </form>

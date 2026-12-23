@@ -6,6 +6,9 @@ import { Activity, Copy, QrCode, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
 
 export function Invitation({
+  locked,
+  busy,
+  closeEntry,
   screen,
   start,
   participants,
@@ -15,6 +18,9 @@ export function Invitation({
   code,
   en,
 }: {
+  locked: boolean;
+  busy: boolean;
+  closeEntry: () => void;
   screen: ReturnType<typeof useClassroom>;
   start?: () => void;
   participants?: number;
@@ -37,13 +43,27 @@ export function Invitation({
     setQR(!start);
     screen.open();
   }
+  const admission = locked ? (
+    <strong className="accent" role="status">
+      {t("입장 마감됨", "Entry closed")}
+    </strong>
+  ) : (
+    <Button variant="outline" disabled={busy} onClick={closeEntry}>
+      {t("입장 마감", "Close entry")}
+    </Button>
+  );
   return (
     <>
-      <Button className="px-2 text-sm" onClick={project}>
-        <QrCode />
-        {t("참여코드/QR코드 보여주기", "Show code / QR")}
-      </Button>
-      <details>
+      <div className="flex flex-wrap items-center gap-2">
+        {!locked && (
+          <Button className="px-2 text-sm grow" onClick={project}>
+            <QrCode />
+            {t("참여코드/QR코드 보여주기", "Show code / QR")}
+          </Button>
+        )}{" "}
+        {admission}
+      </div>
+      <details hidden={locked}>
         <summary className="cursor-pointer text-sm accent">
           {t("참여 링크", "Join link")} · {formatted}
         </summary>
@@ -110,6 +130,7 @@ export function Invitation({
                   {t("전체 화면", "Full screen")}
                 </Button>
               )}
+              {!locked && admission}
               {start && (
                 <div className="grid gap-1 text-center">
                   <span>
@@ -147,23 +168,32 @@ export function Invitation({
                 />
                 ClassPulse
               </h1>
-              <QRCodeSVG
-                value={link}
-                level="M"
-                marginSize={4}
-                size={512}
-                title={t("학생 참여 QR 코드", "Join QR code")}
-              />
-              <p>
-                {t(
-                  "QR 코드를 스캔하거나 아래 주소에서 참여코드를 입력하세요.",
-                  "Scan the QR code or enter the code at this address.",
-                )}
-              </p>
-              <strong>
-                {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
-              </strong>
-              <b className="font-mono tracking-wide">{formatted}</b>
+              {locked ? (
+                <h2 className="text-4xl font-bold">
+                  {t("신규 입장이 마감되었습니다.", "Entry is closed.")}
+                </h2>
+              ) : (
+                <>
+                  {" "}
+                  <QRCodeSVG
+                    value={link}
+                    level="M"
+                    marginSize={4}
+                    size={512}
+                    title={t("학생 참여 QR 코드", "Join QR code")}
+                  />
+                  <p>
+                    {t(
+                      "QR 코드를 스캔하거나 아래 주소에서 참여코드를 입력하세요.",
+                      "Scan the QR code or enter the code at this address.",
+                    )}
+                  </p>
+                  <strong>
+                    {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  </strong>
+                  <b className="font-mono tracking-wide">{formatted}</b>
+                </>
+              )}
             </div>
           </div>,
           screen.target,

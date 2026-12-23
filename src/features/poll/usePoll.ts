@@ -6,6 +6,7 @@ export type Poll = {
   size?: number;
   waiting?: boolean;
   lobby?: boolean;
+  entry_closed?: boolean;
   round?: string;
   remaining: number;
   prompt: string;

@@ -61,6 +61,9 @@ insert into auth.users select md5(i::text)::uuid from generate_series(1,3)i;`);
   await db.exec(
     readFileSync("supabase/migrations/20261223155236_quiz_rooms.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/20261223155902_close_entry.sql", "utf8"),
+  );
   await db.exec(`insert into instructors select md5(i::text)::uuid,true from generate_series(1,2)i;
 set role anon;`);
 }
