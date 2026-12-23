@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { planVotes, simulateRound } from "../../src/features/poll/simulation";
 const q = {
   id: "q",
@@ -86,4 +86,28 @@ it("simulates topical sentences once per participant and retains them across ret
     first,
   );
   expect(retry(now).history?.[0].responses).toEqual(first.responses);
+});
+
+it("applies the room timer, advance mode and edits without counting a voter twice", () => {
+  const random = vi.spyOn(Math, "random");
+  try {
+    for (const changes of [true, false]) {
+      let draws = 0;
+      random.mockImplementation(() => (draws++ < 151 ? 0.5 : 0.9));
+      const read = simulateRound([q, q], "group", 30, changes, true);
+      const now = performance.now();
+      expect(read(now + 5000)).toMatchObject({
+        counts: { 1: 50 },
+        changes,
+        automatic: true,
+        position: 1,
+        size: 2,
+      });
+      const closed = read(now + 31000);
+      expect(closed.remaining).toBe(0);
+      expect(closed.counts).toEqual(changes ? { 1: 40, 2: 10 } : { 1: 50 });
+    }
+  } finally {
+    random.mockRestore();
+  }
 });

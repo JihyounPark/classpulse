@@ -102,7 +102,10 @@ export function Results({
             key={k}
             className="rounded-xl border border-[var(--line)] p-4"
           >
-            <div className="flex gap-3 items-center">
+            <div
+              style={{ gridRow: "1 / span " + rounds.length }}
+              className="flex gap-3 items-center"
+            >
               <b className="accent">{k + 1}</b>
               <span>{option}</span>
               {answer === k && (

@@ -1,12 +1,15 @@
 import { GroupResults } from "./GroupResults";
 import type { Display } from "./ResponseViews";
-import { useEffect, useRef, useState } from "react";
+import type { useClassroom } from "./useClassroom";
+import { Controls } from "./ResponseViews";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui/button";
 import { Results } from "./Results";
 import { clock, type Host } from "./usePoll";
 
 export function Projection({
+  screen,
   poll: current,
   display: liveDisplay,
   review,
@@ -16,6 +19,7 @@ export function Projection({
   retry,
   busy,
 }: {
+  screen: ReturnType<typeof useClassroom>;
   poll: Host;
   review?: Host[];
   displays: Record<string, Display>;
@@ -26,52 +30,22 @@ export function Projection({
   busy: boolean;
 }) {
   const t = (ko: string, eng: string) => (en ? eng : ko);
-  const popup = useRef<Window | null>(null);
-  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const { target, blocked } = screen;
+  const [chart, setChart] = useState(false);
   const [shown, show] = useState<string>();
   const [key, setKey] = useState<string>();
-  const [blocked, block] = useState(false);
   const selected = review?.find((item) => item.id === shown);
   const poll = selected ?? current;
   const display = selected
-    ? (displays[selected.question] ?? { pie: false, raw: false, hidden: [] })
+    ? {
+        ...(displays[selected.question] ?? { raw: false, hidden: [] }),
+        pie: chart,
+      }
     : liveDisplay;
   const closed = poll.remaining === 0;
   const stats = closed && shown === poll.id;
-  useEffect(
-    () => () => {
-      popup.current?.close();
-    },
-    [],
-  );
   function open(results: boolean, item = poll) {
-    let w = popup.current;
-    if (!w || w.closed) {
-      w = window.open("", "_blank", "width=1200,height=800");
-      if (!w) {
-        block(true);
-        return;
-      }
-      block(false);
-      popup.current = w;
-      const doc = w.document;
-      doc.title = "ClassPulse · " + t("강의실 스크린", "Classroom");
-      doc.documentElement.lang = en ? "en" : "ko";
-      doc.documentElement.className = document.documentElement.className;
-      document
-        .querySelectorAll("link[rel=stylesheet],link[rel=icon],style")
-        .forEach((el) => doc.head.append(el.cloneNode(true)));
-      const container = doc.createElement("div");
-      doc.body.append(container);
-      setTarget(container);
-      w.addEventListener("pagehide", () => {
-        if (popup.current === w) {
-          popup.current = null;
-          setTarget(null);
-        }
-      });
-    }
-    w.scrollTo(0, 0);
+    screen.open();
     show(results ? item.id : undefined);
     setKey(undefined);
   }
@@ -98,17 +72,30 @@ export function Projection({
         </Button>
       )}
       {review ? (
-        <GroupResults
-          polls={review}
-          en={en}
-          displays={displays}
-          selected={target ? selected?.id : undefined}
-          choose={(item) => open(true, item)}
-        />
+        <>
+          {review.some((r) => r.options.length > 0) && (
+            <Controls
+              en={en}
+              text={false}
+              display={{ pie: chart, raw: false, hidden: [] }}
+              change={(d) => setChart(d.pie)}
+            />
+          )}
+          <GroupResults
+            pie={chart}
+            polls={review}
+            en={en}
+            displays={displays}
+            selected={target ? selected?.id : undefined}
+            choose={(item) => open(true, item)}
+          />
+        </>
       ) : (
-        <Button variant="outline" onClick={() => open(false)}>
-          {t("강의실 스크린 · 문제 보기", "Classroom · Show question")}
-        </Button>
+        !target && (
+          <Button variant="outline" onClick={() => open(false)}>
+            {t("강의실 스크린 다시 열기", "Reopen classroom")}
+          </Button>
+        )
       )}
       {blocked && (
         <p role="alert">
@@ -121,7 +108,7 @@ export function Projection({
       {target &&
         (!review || selected) &&
         createPortal(
-          <main className="mx-auto max-w-6xl p-8 text-2xl">
+          <main key={poll.id} className="projector">
             <div className="flex justify-between accent font-bold">
               <span>
                 ClassPulse ·{" "}

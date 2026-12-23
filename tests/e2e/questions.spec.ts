@@ -162,8 +162,7 @@ for (const width of [360, 1280])
     await expect(
       page.getByRole("button", { name: "미리보기", pressed: true }),
     ).toBeVisible();
-    await click("실시간 통계");
-    await expect(page.getByText(/투표를 시작하면/)).toBeVisible();
+    await expect(page.getByText("실시간 통계")).toHaveCount(0);
     await expect(page.getByText("정답 보기")).toHaveCount(0);
     await click("메뉴");
     await click("문제 만들기로 가기");

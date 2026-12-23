@@ -196,6 +196,9 @@ export function simulateRound(
 ) {
   const q = questions[index];
   const votes = planVotes(q);
+  // A revision replaces the same student's original ballot.
+  const revisions = changes ? planVotes(q) : [];
+
   const start = performance.now();
   const history = previous
     ? [
@@ -212,11 +215,19 @@ export function simulateRound(
     const elapsed = Math.min(duration, (now - start) / 1000);
     const counts: Host["counts"] = {};
     const responses: string[] = [];
-    for (const vote of votes)
-      if (vote.seconds <= elapsed) {
+    votes.forEach((first, index) => {
+      const revision = revisions[index];
+      const vote =
+        revision &&
+        index % 5 === 0 &&
+        elapsed >= first.seconds + revision.seconds
+          ? revision
+          : first;
+      if (first.seconds <= elapsed) {
         if (vote.response) responses.push(vote.response);
         counts[vote.choice] = (counts[vote.choice] ?? 0) + 1;
       }
+    });
     return {
       responses,
       id,

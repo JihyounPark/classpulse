@@ -60,21 +60,22 @@ test("instructor and independent student browsers share live SQL totals", async 
           if (tab !== page) expect(host).toBe(false);
           const join = req.url().includes("join_room");
           const sql = host
-            ? "select manage_room($1,$2,$3,$4,$5,$6,$7,$8,$9) as result"
+            ? "select manage_quiz($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as result"
             : join
               ? "select join_room($1) as result"
               : "select room_ballot($1,$2,$3,$4,$5) as result";
           const values = host
             ? [
                 params.action,
-                params.question,
-                params.grouped,
+                params.question ?? null,
+                params.grouped ?? false,
                 params.room ?? null,
                 params.poll ?? null,
                 params.seconds ?? null,
                 params.changes ?? false,
                 params.automatic ?? false,
                 params.selected ?? null,
+                params.room_title ?? null,
               ]
             : join
               ? [params.code]
@@ -90,6 +91,7 @@ test("instructor and independent student browsers share live SQL totals", async 
         },
       );
     }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("./");
     await page.getByText("문제 내기로 가기").click();
     await page.getByText("문제 1").click();
@@ -106,9 +108,13 @@ test("instructor and independent student browsers share live SQL totals", async 
     expect(
       actions.every((action) => ["resume", "status"].includes(action)),
     ).toBe(true);
+    const waiting = page.waitForEvent("popup");
     await page.getByText("참여코드/QR코드 보여주기").click();
-    const screen = page.getByRole("dialog");
+    const lobby = await waiting;
+    const screen = lobby.getByRole("dialog");
+    await expect(screen.locator("h1 svg path")).toBeVisible();
     const code = await screen.locator("b").innerText();
+    expect(code).toMatch(/^\d{3} \d{3}$/);
     const pixels = await screen
       .locator("svg[width='512']")
       .evaluate(async (svg) => {
@@ -136,11 +142,17 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(
       page.getByRole("status").filter({ hasText: "QR 참여자 2명" }),
     ).toBeVisible();
-    await page.getByLabel("응답 방식").selectOption("edit");
+    await expect(page.getByLabel("응답 방식")).toHaveValue("edit");
+    await page.getByLabel("방 이름").fill("Morning class");
+    await expect(page.getByText("정답 ✓")).toBeVisible();
+    const opening = page.waitForEvent("popup");
     const stats = page.getByRole("button", { name: "실시간 통계" });
     const preview = page.getByRole("button", { name: "미리보기" });
     await expect(preview).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "시작하기", exact: true }).click();
+    const screenWindow = await opening;
+    await expect(screenWindow.locator("h1")).toHaveText("fixture");
+    await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
     await expect(stats).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("0명", { exact: true })).toHaveCount(2);
     await preview.click();
@@ -168,9 +180,7 @@ test("instructor and independent student browsers share live SQL totals", async 
       timeout: 8000,
     });
     await expect(page.getByText("다음 문제 시작")).toHaveCount(0);
-    const opening = page.waitForEvent("popup");
     await page.getByText("통계 보여주기").click();
-    const screenWindow = await opening;
     const iconURL = new URL("/classpulse/classpulse.png", page.url()).href;
     for (const tab of [page, student, screenWindow]) {
       await expect(tab.locator("link[rel=icon]")).toHaveJSProperty(
@@ -189,6 +199,9 @@ test("instructor and independent student browsers share live SQL totals", async 
     }, iconURL);
     expect(dimensions).toEqual([64, 64]);
     await expect(screenWindow.getByText("100%", { exact: true })).toBeVisible();
+    await screenWindow.setViewportSize({ width: 1280, height: 720 });
+    await expect(screenWindow.locator("main")).toHaveCSS("width", "1280px");
+    await expect(screenWindow.locator("main")).toBeInViewport({ ratio: 1 });
     await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
     await page.getByText("정답 공개").click();
     await expect(screenWindow.getByText("정답 ✓")).toBeVisible();
@@ -204,8 +217,18 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(page.getByText("1 / 2", { exact: true })).toBeVisible();
     await page.getByText("마감하기").click();
     await page.getByText("목록으로").click();
+    await page.getByText("지난 투표 결과").click();
+    await page.getByText("Morning class").click();
+    await expect(page.getByText("2차", { exact: true }).first()).toBeVisible();
+    await page.getByText("방 목록").click();
+    await page.getByText("문제 목록", { exact: true }).click();
     await page.getByText("Review").click();
     await expect(page.getByText("Review · 1 / 2")).toBeVisible();
+    await expect(page.locator("aside.poll-settings")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByLabel("문제 넘기기")).toHaveValue("auto");
+    await page.getByLabel("문제 넘기기").selectOption("manual");
     await page.getByRole("button", { name: "시작하기", exact: true }).click();
     const groupLink = await page.getByLabel("학생 참여 링크").inputValue();
     expect(groupLink).toContain("#room/");
@@ -242,11 +265,15 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(results.locator("h1")).toHaveText("fixture");
     await page.getByRole("button", { name: /Q2 · 1명 응답/ }).click();
     await expect(results.locator("h1")).toHaveText("second fixture");
+    await page.getByText("파이차트").click();
+    await expect(results.getByText(/미응답/)).toBeVisible();
+    await page.getByText("막대그래프").click();
+    await expect(results.getByText(/미응답/)).toHaveCount(0);
     await page.getByText("문제 목록", { exact: true }).click();
     await page.getByText("Review").click();
     await expect(page.getByText("Review · 1 / 2")).toBeVisible();
     const secondBox = page.getByRole("checkbox", { name: /second fixture/ });
-    await page.getByRole("button", { name: "실시간 통계" }).click();
+    await expect(page.getByText("실시간 통계")).toHaveCount(0);
     await page.getByRole("button", { name: /second fixture/ }).click();
     await expect(page.getByText("gamma")).toBeVisible();
     await expect(secondBox).toBeChecked();
@@ -257,19 +284,28 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(secondBox).not.toBeChecked();
     await expect(page.getByText("gamma")).toBeVisible();
     await secondBox.check();
-    await page.getByLabel("문제 넘기기").selectOption("auto");
+    await expect(page.getByLabel("문제 넘기기")).toHaveValue("auto");
     await page.getByRole("button", { name: "2번 위로" }).click();
     await page.getByRole("checkbox").last().uncheck();
     await expect(page.getByText("Review · 1 / 1")).toBeVisible();
     await page.getByRole("checkbox").last().check();
-    await page.getByLabel("자동 마감 · 한 문제당 풀이 시간(초)").fill("5");
+    await page.getByLabel("문제당 시간(초)").fill("5");
     const autoLink = await page.getByLabel("학생 참여 링크").inputValue();
     expect(autoLink).not.toBe(groupLink);
     await student.goto(autoLink);
     await expect(student.getByText(/입장 완료/)).toBeVisible();
+    const waitForQR = page.waitForEvent("popup");
     await page.getByText("참여코드/QR코드 보여주기").click();
-    await screen.getByText("시작하기").click();
-    await expect(screen).not.toBeVisible();
+    const projector = await waitForQR;
+    await expect(projector.locator("h1 svg path")).toBeVisible();
+    await expect(projector.locator("h1 svg")).toHaveCSS(
+      "background-color",
+      "rgb(34, 79, 158)",
+    );
+    await projector.getByText("시작하기").click();
+    await expect(projector.getByRole("dialog")).not.toBeVisible();
+    await expect(projector.locator("h1")).toHaveText("second fixture");
+    await expect(projector.getByText("gamma", { exact: false })).toBeVisible();
     await expect(student.getByText("gamma")).toBeVisible();
     await expect(student.getByText("alpha")).toBeVisible({ timeout: 8000 });
     await expect(page.getByText("Review · 2 / 2")).toBeVisible();
@@ -288,6 +324,7 @@ test("instructor and independent student browsers share live SQL totals", async 
     });
     await page.getByText("문제 목록", { exact: true }).click();
     await page.getByText("문제 3", { exact: true }).click();
+    const popup = page.waitForEvent("popup");
     await student.goto(await page.getByLabel("학생 참여 링크").inputValue());
     await page.getByRole("button", { name: "시작하기", exact: true }).click();
     await student.getByLabel("주관식 답변").fill("예시 숨김단어!");
@@ -297,7 +334,7 @@ test("instructor and independent student browsers share live SQL totals", async 
     await page.getByText("원문 보기").click();
     await expect(page.getByText("예시 •••!")).toBeVisible();
     await page.getByText("마감하기").click();
-    const popup = page.waitForEvent("popup");
+
     await page.getByText("통계 보여주기").click();
     const projected = await popup;
     await expect(projected.getByText("예시 •••!")).toBeVisible();
