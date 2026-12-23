@@ -1,8 +1,10 @@
 # ClassPulse — 개발 진행 현황 (PROGRESS)
 
-최종 갱신: 2026-12-22 · 기획 v1.2  
+최종 갱신: 2026-12-23 · 기획 v1.2<br>
 제품 기준: 통합 GitHub Pages (교수자 Sites v22 / 학생 Sites v3는 복구용). **개발 시제품, 운영 출시 미승인.**
 현재 승인 범위와 개발 원칙은 AGENTS.md, 다음 재개 목표는 HANDOFF.md 참조. 이 표는 관련 행만 갱신한다. 이전 상세 기록: [47e5e0e의 PROGRESS.md](https://github.com/JihyounPark/classpulse/blob/47e5e0e5803e68969458c37a903fc7d2d764990d/PROGRESS.md).
+
+- 탭 아이콘은 fix/tab-icon 56de1bb에 구현. PR #14 검사 실패로 통합·배포 보류.
 
 ## Phase 현황
 | 단계 | 현재 상태 |
