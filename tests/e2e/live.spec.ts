@@ -171,16 +171,23 @@ test("instructor and independent student browsers share live SQL totals", async 
     const opening = page.waitForEvent("popup");
     await page.getByText("통계 보여주기").click();
     const screenWindow = await opening;
+    const iconURL = new URL("/classpulse/classpulse.png", page.url()).href;
     for (const tab of [page, student, screenWindow]) {
-      const icon = tab.locator("link[rel=icon]");
-      await expect(icon).toHaveAttribute("href", "/classpulse/classpulse.png");
-      expect(await icon.evaluate(async (node) => {
-        const img = new Image();
-        img.src = (node as HTMLLinkElement).href;
-        await img.decode();
-        return img.naturalWidth;
-      })).toBe(64);
+      await expect(tab.locator("link[rel=icon]")).toHaveJSProperty(
+        "href",
+        iconURL,
+      );
     }
+    // Decode the shared asset once in the main document, independent of popup visibility.
+    const dimensions = await page.evaluate(async (url) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw new Error("Icon HTTP " + response.status);
+      const image = await createImageBitmap(await response.blob());
+      const size = [image.width, image.height];
+      image.close();
+      return size;
+    }, iconURL);
+    expect(dimensions).toEqual([64, 64]);
     await expect(screenWindow.getByText("100%", { exact: true })).toBeVisible();
     await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
     await page.getByText("정답 공개").click();
