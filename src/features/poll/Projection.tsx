@@ -1,3 +1,4 @@
+import { GroupResults } from "./GroupResults";
 import type { Display } from "./ResponseViews";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -6,14 +7,18 @@ import { Results } from "./Results";
 import { clock, type Host } from "./usePoll";
 
 export function Projection({
-  poll,
-  display,
+  poll: current,
+  display: liveDisplay,
+  review,
+  displays,
   left,
   en,
   retry,
   busy,
 }: {
   poll: Host;
+  review?: Host[];
+  displays: Record<string, Display>;
   display: Display;
   left: number;
   en: boolean;
@@ -26,6 +31,11 @@ export function Projection({
   const [shown, show] = useState<string>();
   const [key, setKey] = useState<string>();
   const [blocked, block] = useState(false);
+  const selected = review?.find((item) => item.id === shown);
+  const poll = selected ?? current;
+  const display = selected
+    ? (displays[selected.question] ?? { pie: false, raw: false, hidden: [] })
+    : liveDisplay;
   const closed = poll.remaining === 0;
   const stats = closed && shown === poll.id;
   useEffect(
@@ -34,7 +44,7 @@ export function Projection({
     },
     [],
   );
-  function open(results: boolean) {
+  function open(results: boolean, item = poll) {
     let w = popup.current;
     if (!w || w.closed) {
       w = window.open("", "_blank", "width=1200,height=800");
@@ -61,17 +71,18 @@ export function Projection({
         }
       });
     }
-    show(results ? poll.id : undefined);
+    w.scrollTo(0, 0);
+    show(results ? item.id : undefined);
     setKey(undefined);
   }
   return (
     <>
-      {closed && (
+      {!review && closed && (
         <Button disabled={busy} onClick={retry}>
           {t("재응시", "Retry question")}
         </Button>
       )}
-      {closed && (
+      {!review && closed && (
         <Button variant="outline" onClick={() => open(true)}>
           {t("통계 보여주기", "Show statistics")}
         </Button>
@@ -86,9 +97,19 @@ export function Projection({
             : t("정답 공개", "Reveal answer")}
         </Button>
       )}
-      <Button variant="outline" onClick={() => open(false)}>
-        {t("강의실 스크린 · 문제 보기", "Classroom · Show question")}
-      </Button>
+      {review ? (
+        <GroupResults
+          polls={review}
+          en={en}
+          displays={displays}
+          selected={target ? selected?.id : undefined}
+          choose={(item) => open(true, item)}
+        />
+      ) : (
+        <Button variant="outline" onClick={() => open(false)}>
+          {t("강의실 스크린 · 문제 보기", "Classroom · Show question")}
+        </Button>
+      )}
       {blocked && (
         <p role="alert">
           {t(
@@ -98,6 +119,7 @@ export function Projection({
         </p>
       )}
       {target &&
+        (!review || selected) &&
         createPortal(
           <main className="mx-auto max-w-6xl p-8 text-2xl">
             <div className="flex justify-between accent font-bold">

@@ -13,6 +13,8 @@ export type Poll = {
   changes: boolean;
 };
 export type Host = Poll & {
+  review?: Host[];
+  skipped?: boolean;
   simulated?: boolean;
   participants?: number;
   correct?: number | null;
@@ -78,7 +80,9 @@ export function usePoll<T extends Poll>(
         .rpc(rpc, {
           ...args,
           ...body,
-          ...(!student ? { grouped, room: room.current ?? null } : {}),
+          ...(!student
+            ? { grouped, room: room.current ?? args.room ?? null }
+            : {}),
           ...(student && (grouped || roomStudent)
             ? { seen: body.seen ?? round.current ?? null }
             : {}),
