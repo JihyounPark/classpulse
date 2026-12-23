@@ -1,4 +1,6 @@
+export type Kind = "choice" | "scale" | "text";
 export type Question = {
+  kind?: Kind;
   id: string;
   course: string;
   topic: string;
@@ -14,7 +16,7 @@ export const client =
   key?.startsWith("sb_publishable_")
     ? createClient(url, key, { auth: { detectSessionInUrl: false } })
     : null;
-const fields = "id,course,topic,prompt,options,correct_index";
+const fields = "id,course,topic,prompt,options,correct_index,kind";
 function parseQuestion(q: Question) {
   if (
     !q ||
@@ -60,6 +62,7 @@ export async function register(q: Question) {
       .single();
     if (
       !existing.data ||
+      existing.data.kind !== q.kind ||
       JSON.stringify(existing.data.options) !== JSON.stringify(q.options) ||
       existing.data.correct_index !== q.correct_index ||
       existing.data.prompt !== q.prompt ||

@@ -1,3 +1,4 @@
+import type { Display } from "./ResponseViews";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui/button";
@@ -6,12 +7,14 @@ import { clock, type Host } from "./usePoll";
 
 export function Projection({
   poll,
+  display,
   left,
   en,
   retry,
   busy,
 }: {
   poll: Host;
+  display: Display;
   left: number;
   en: boolean;
   retry: () => void;
@@ -109,7 +112,12 @@ export function Projection({
               {poll.prompt}
             </h1>
             {stats ? (
-              <Results poll={poll} en={en} reveal={key === poll.id} />
+              <Results
+                display={display}
+                poll={poll}
+                en={en}
+                reveal={key === poll.id}
+              />
             ) : (
               poll.options.map((o, i) => (
                 <div key={i} className="mb-4 bg-blue-500/10 p-5 rounded-xl">

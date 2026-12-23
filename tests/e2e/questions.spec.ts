@@ -303,3 +303,34 @@ for (const width of [360, 1280])
       0,
     );
   });
+for (const kind of ["scale", "text"])
+  test("create ungraded " + kind, async ({ page }) => {
+    await page.goto("./");
+    await page.getByText("문제 만들기로 가기").click();
+    await page.getByText("문제 출제", { exact: true }).click();
+    await page.locator("select").first().selectOption("new");
+    await page.getByLabel("교과목 (필수) 이름").fill("가상 교과목");
+    await page.locator("textarea").fill("가상 질문");
+    await page
+      .getByRole("button", { name: kind === "scale" ? /5점 척도/ : "주관식" })
+      .click();
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    const saved = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().includes("/questions"),
+    );
+    await page.getByText("문제 등록", { exact: true }).click();
+    expect((await saved).postDataJSON()).toMatchObject({
+      kind,
+      correct_index: null,
+      options:
+        kind === "scale"
+          ? [
+              "전혀 그렇지 않다",
+              "그렇지 않다",
+              "보통이다",
+              "그렇다",
+              "매우 그렇다",
+            ]
+          : [],
+    });
+  });

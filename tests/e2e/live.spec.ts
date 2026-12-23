@@ -7,7 +7,7 @@ test("instructor and independent student browsers share live SQL totals", async 
   page,
   browser,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(130000);
   const db = new PGlite();
   const student = await browser.newPage({
     viewport: { width: 360, height: 760 },
@@ -20,10 +20,11 @@ test("instructor and independent student browsers share live SQL totals", async 
  select set_config('app.uid',md5('1'),false);
  insert into questions(id,course,prompt,options,correct_index) values(md5('q')::uuid,'course','fixture',array['alpha','beta'],0)`);
     await db.exec(`insert into questions(id,course,prompt,options) values(md5('next')::uuid,'course','second fixture',array['gamma','delta']);
+    insert into questions(id,course,prompt,options,kind) values(md5('txt')::uuid,'course','개선할 점은?',array[]::text[],'text');
     insert into question_groups(id,name,question_ids) values(md5('g')::uuid,'Review',array[md5('q')::uuid,md5('next')::uuid]);`);
     const rows = (
       await db.query(
-        "select id,course,topic,prompt,options,correct_index from questions",
+        "select id,course,topic,prompt,options,correct_index,kind from questions",
       )
     ).rows;
     const groups = (
@@ -62,7 +63,7 @@ test("instructor and independent student browsers share live SQL totals", async 
             ? "select manage_room($1,$2,$3,$4,$5,$6,$7,$8,$9) as result"
             : join
               ? "select join_room($1) as result"
-              : "select room_ballot($1,$2,$3,$4) as result";
+              : "select room_ballot($1,$2,$3,$4,$5) as result";
           const values = host
             ? [
                 params.action,
@@ -82,6 +83,7 @@ test("instructor and independent student browsers share live SQL totals", async 
                   params.participant,
                   params.seen ?? null,
                   params.selection ?? null,
+                  params.reply ?? null,
                 ];
           const row = (await db.query<{ result: object }>(sql, values)).rows[0];
           await route.fulfill({ json: row.result });
@@ -152,6 +154,9 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(page.getByText("2명 응답")).toBeVisible();
     await student.getByText("beta").click();
     await expect(page.getByText("2명", { exact: true })).toBeVisible();
+    await page.getByText("파이차트").click();
+    await expect(page.getByText(/미응답/)).toBeVisible();
+    await page.getByText("막대그래프").click();
     await student.reload();
     await expect(student.getByText("2번 응답 완료")).toBeVisible();
     expect(
@@ -245,6 +250,21 @@ test("instructor and independent student browsers share live SQL totals", async 
     await expect(student.getByText(/마감되었거나/)).toBeVisible({
       timeout: 8000,
     });
+    await page.getByText("문제 3", { exact: true }).click();
+    await student.goto(await page.getByLabel("학생 참여 링크").inputValue());
+    await page.getByRole("button", { name: "시작하기", exact: true }).click();
+    await student.getByLabel("주관식 답변").fill("예시 숨김단어!");
+    await student.getByText("답변 제출", { exact: true }).click();
+    await expect(student.getByText("답변 제출 완료")).toBeVisible();
+    await page.getByRole("button", { name: "숨김단어" }).click();
+    await page.getByText("원문 보기").click();
+    await expect(page.getByText("예시 •••!")).toBeVisible();
+    await page.getByText("마감하기").click();
+    const popup = page.waitForEvent("popup");
+    await page.getByText("통계 보여주기").click();
+    const projected = await popup;
+    await expect(projected.getByText("예시 •••!")).toBeVisible();
+    await expect(projected.getByText(/숨김단어/)).toHaveCount(0);
   } finally {
     await student.close();
     await second.close();

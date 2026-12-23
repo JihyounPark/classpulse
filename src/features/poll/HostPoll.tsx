@@ -1,4 +1,5 @@
 import { simulateRound, classSize } from "./simulation";
+import type { Display } from "./ResponseViews";
 import { Results } from "./Results";
 import { Projection } from "./Projection";
 import { useEffect, useRef, useState } from "react";
@@ -45,6 +46,12 @@ export function HostPoll({
   const room = simulation ?? live;
   const left = simulation ? Math.ceil(simulation.remaining) : liveLeft;
   const p = room?.prepared ? null : room;
+  const [displays, setDisplays] = useState<Record<string, Display>>({});
+  const display = displays[p?.question ?? ""] ?? {
+    pie: false,
+    raw: false,
+    hidden: [],
+  };
   const [automatic, setAutomatic] = useState(false);
   const [items, update] = useState(() => {
     const byId = new Map(questions.map((item) => [item.id, item]));
@@ -386,6 +393,7 @@ export function HostPoll({
             )}
             {p && (
               <Projection
+                display={display}
                 poll={p}
                 left={left}
                 en={en}
@@ -495,7 +503,14 @@ export function HostPoll({
                   {p?.prompt ?? preview?.prompt}
                 </h1>
                 {stats && p ? (
-                  <Results poll={p} en={en} />
+                  <Results
+                    display={display}
+                    change={(d) =>
+                      setDisplays({ ...displays, [p.question]: d })
+                    }
+                    poll={p}
+                    en={en}
+                  />
                 ) : (
                   (p?.options ?? preview?.options ?? []).map((o, i) => (
                     <div

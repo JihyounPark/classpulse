@@ -45,3 +45,45 @@ it("freezes totals at deadline and retains the first round on retry", () => {
   expect(retry.history?.[0].counts).toEqual(first.counts);
   expect(Object.values(retry.counts).reduce((a, b) => a + b, 0)).toBe(50);
 });
+
+it("simulates topical sentences once per participant and retains them across retries", () => {
+  const read = simulateRound(
+    [
+      {
+        ...q,
+        kind: "text",
+        prompt: "가장 좋아하는 계절은?",
+        options: [],
+        correct_index: null,
+      },
+    ],
+    undefined,
+    60,
+    false,
+    false,
+  );
+  const now = performance.now() + 70000;
+  const first = read(now);
+  expect(first.responses).toHaveLength(50);
+  expect(first.responses?.every((r) => /봄|여름|가을|겨울/.test(r))).toBe(true);
+  expect(new Set(first.responses).size).toBeGreaterThan(1);
+  expect(read(now).responses).toEqual(first.responses);
+  const retry = simulateRound(
+    [
+      {
+        ...q,
+        kind: "text",
+        prompt: "가장 좋아하는 계절은?",
+        options: [],
+        correct_index: null,
+      },
+    ],
+    undefined,
+    60,
+    false,
+    false,
+    0,
+    first,
+  );
+  expect(retry(now).history?.[0].responses).toEqual(first.responses);
+});
