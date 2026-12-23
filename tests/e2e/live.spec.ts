@@ -171,6 +171,16 @@ test("instructor and independent student browsers share live SQL totals", async 
     const opening = page.waitForEvent("popup");
     await page.getByText("통계 보여주기").click();
     const screenWindow = await opening;
+    for (const tab of [page, student, screenWindow]) {
+      const icon = tab.locator("link[rel=icon]");
+      await expect(icon).toHaveAttribute("href", "/classpulse/classpulse.png");
+      expect(await icon.evaluate(async (node) => {
+        const img = new Image();
+        img.src = (node as HTMLLinkElement).href;
+        await img.decode();
+        return img.naturalWidth;
+      })).toBe(64);
+    }
     await expect(screenWindow.getByText("100%", { exact: true })).toBeVisible();
     await expect(screenWindow.getByText("정답 ✓")).toHaveCount(0);
     await page.getByText("정답 공개").click();

@@ -49,7 +49,7 @@ export function Projection({
       doc.documentElement.lang = en ? "en" : "ko";
       doc.documentElement.className = document.documentElement.className;
       document
-        .querySelectorAll("link[rel=stylesheet],style")
+        .querySelectorAll("link[rel=stylesheet],link[rel=icon],style")
         .forEach((el) => doc.head.append(el.cloneNode(true)));
       const container = doc.createElement("div");
       doc.body.append(container);
