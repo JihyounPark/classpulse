@@ -509,6 +509,32 @@ it("archives independent named copies, six-digit codes and owner-only results", 
     ]);
     await expect(run("rooms")).rejects.toThrow(/permission denied/);
     await db.exec("set role authenticated");
+    await db.exec("select set_config('app.uid',md5('2'),false)");
+    await expect(run("close_entry", room)).rejects.toThrow();
+    await db.exec("select set_config('app.uid',md5('1'),false)");
+    expect(await run("close_entry", room)).toMatchObject({
+      entry_closed: true,
+      participants: 1,
+    });
+    await db.exec("set role anon");
+    await expect(run("close_entry", room)).rejects.toThrow();
+    expect((await db.query("select join_room($1) id", [code])).rows[0]).toEqual(
+      { id: null },
+    );
+    for (const [fn, id] of [
+      ["room_ballot", room],
+      ["respond_poll", live.id],
+    ]) {
+      expect(
+        (await db.query("select " + fn + "($1,md5('late')::uuid) v", [id]))
+          .rows[0],
+      ).toMatchObject({ v: { entry_closed: true, remaining: 0 } });
+    }
+    expect(
+      (await db.query("select room_ballot($1,md5('student')::uuid) v", [room]))
+        .rows[0],
+    ).toMatchObject({ v: { mine: 1 } });
+    await db.exec("set role authenticated");
     await run("close", room, live.id);
     await run("finish", room, live.id);
     const next = await run("resume");

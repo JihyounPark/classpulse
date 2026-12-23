@@ -305,6 +305,11 @@ export function HostPoll({
                 )}
                 {room?.room && room.code && (!p || active || hasNext) && (
                   <Invitation
+                    locked={!!room.entry_closed}
+                    busy={busy}
+                    closeEntry={() =>
+                      void send({ action: "close_entry", poll: p?.id })
+                    }
                     screen={screen}
                     key={room.room}
                     participants={room.participants}
